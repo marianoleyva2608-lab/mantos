@@ -6317,6 +6317,9 @@ function invBorrarArt(){
           <div><span class="inv-lbl">Precio cotizado</span><input class="inv-in" id="al-precio_cotizado" inputmode="decimal" placeholder="$"></div>
           <div><span class="inv-lbl">Precio de venta</span><input class="inv-in" id="al-precio_venta" inputmode="decimal" placeholder="$"></div>
         </div>
+        <span class="inv-lbl" style="margin-top:8px">Componentes del material (números de parte)</span>
+        <div id="al-comp-lista"></div>
+        <button type="button" class="inv-btn" style="background:#e8f5e9;color:#1F5C2E;border:2px dashed #1F5C2E;width:100%;margin-top:4px" onclick="altaCompAgregar()">&#10133; Agregar componente</button>
       </div>
       <div class="al-card" style="font-size:12px;color:#555;line-height:1.5">
         <b>Cláusulas.</b><br>1. Si el consumo es menor a lo establecido, solo se comprará lo consumido en el año.<br>
@@ -6443,9 +6446,32 @@ function altaNueva(){
   });
   AL_TXT.forEach(function(k){ document.getElementById('al-' + k).value = ''; });
   document.getElementById('al-err').textContent = '';
+  document.getElementById('al-comp-lista').innerHTML = '';
+  for (var i = 0; i < 3; i++) altaCompAgregar();
   altaOpcCambio();
   alVista('nueva');
 }
+function altaCompAgregar(){
+  var box = document.getElementById('al-comp-lista'), n = box.children.length + 1;
+  var row = document.createElement('div');
+  row.className = 'al-comp';
+  row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:6px';
+  row.innerHTML = '<span style="width:22px;text-align:right;color:#888;font-weight:700">' + n + '</span>'
+    + '<input class="inv-in al-comp-np" placeholder="No. de parte" style="flex:0 0 34%">'
+    + '<input class="inv-in al-comp-desc" placeholder="Descripción" style="flex:1">'
+    + '<button type="button" class="inv-btn" style="background:#bbb;padding:8px 10px" onclick="this.parentNode.remove();altaCompNumerar()">&#10005;</button>';
+  box.appendChild(row);
+}
+function alComps(o){ return Array.isArray(o.componentes) ? o.componentes : (o.componentes ? [{np: '', desc: String(o.componentes)}] : []); }
+function alCompHtml(o){
+  var L = alComps(o);
+  if (!L.length) return '';
+  return '<div style="margin-top:10px"><b style="color:#555;font-size:14px">Componentes del material</b>'
+    + '<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:4px"><tr style="background:#e8f5e9"><th style="padding:5px;border:1px solid #ddd;width:30px">#</th><th style="padding:5px;border:1px solid #ddd;text-align:left">No. de parte</th><th style="padding:5px;border:1px solid #ddd;text-align:left">Descripción</th></tr>'
+    + L.map(function(c, i){ return '<tr><td style="padding:5px;border:1px solid #ddd;text-align:center">' + (i + 1) + '</td><td style="padding:5px;border:1px solid #ddd;font-weight:700">' + alEsc(c.np) + '</td><td style="padding:5px;border:1px solid #ddd">' + alEsc(c.desc) + '</td></tr>'; }).join('')
+    + '</table></div>';
+}
+function altaCompNumerar(){ document.querySelectorAll('#al-comp-lista .al-comp > span').forEach(function(s, i){ s.textContent = i + 1; }); }
 function alRadio(k){ var r = document.querySelector('input[name="al-' + k + '"]:checked'); return r ? r.value : ''; }
 function altaOpcCambio(){
   document.getElementById('al-empaque_otro').style.display = alRadio('empaque') === 'Otro' ? '' : 'none';
@@ -6460,6 +6486,11 @@ async function altaEnviar(){
   var d = {solicitante: currentUser.nombre, solicitante_email: currentUser.email};
   Object.keys(AL_OPC).forEach(function(k){ d[k] = alRadio(k); });
   AL_TXT.forEach(function(k){ d[k] = document.getElementById('al-' + k).value.trim(); });
+  d.componentes = [];
+  document.querySelectorAll('#al-comp-lista .al-comp').forEach(function(r){
+    var np = r.querySelector('.al-comp-np').value.trim(), desc = r.querySelector('.al-comp-desc').value.trim();
+    if (np || desc) d.componentes.push({np: np, desc: desc});
+  });
   if (/3m/i.test(d.marca) && d.codigo_proveedor && !/^\d{11}$/.test(d.codigo_proveedor.replace(/[\s-]/g, ''))) {
     err.textContent = 'El SKU de 3M debe tener 11 dígitos'; return;
   }
@@ -6489,7 +6520,7 @@ function altaVer(id){
     + '<div class="al-kv">' + kv('No. parte interno', o.numero_parte) + kv('Justificación', o.justificacion) + kv('Planta', o.planta) + kv('Tipo de alta', o.tipo_alta)
     + kv('Tipo de material', o.tipo_material) + kv('Empaque', emp) + kv('Uso', o.uso) + kv('Marca / División 3M', o.marca) + kv('Modelo', o.modelo)
     + kv('Descripción', o.descripcion) + kv('Código proveedor', o.codigo_proveedor) + kv('Frecuencia', o.frecuencia) + kv('Mínimo / Máximo', (o.minimo || '—') + ' / ' + (o.maximo || '—'))
-    + kv('Costo', o.costo) + kv('Precio cotizado', o.precio_cotizado) + kv('Precio de venta', o.precio_venta) + '</div></div>';
+    + kv('Costo', o.costo) + kv('Precio cotizado', o.precio_cotizado) + kv('Precio de venta', o.precio_venta) + '</div>' + alCompHtml(o) + '</div>';
   h += '<div class="al-card"><div class="al-sec">Autorizaciones</div>' + (_al.rutas[o.ruta] || []).map(function(k){
     var f = (o.firmas || {})[k], color = '#bbb', txt = 'Pendiente', ic = '·';
     if (f && f.estado === 'aprobado') { color = '#2E7D32'; ic = '&#10003;'; txt = 'Aprobó ' + alEsc(f.nombre) + (f.alterno_de ? ' (alterno)' : '') + (f.en_paralelo ? ' (en paralelo)' : '') + ' · ' + alEsc(f.fecha); }
@@ -6587,6 +6618,9 @@ function altaImprimir(){
     + '<tr><td>' + col('planta') + '</td><td>' + col('tipo_alta') + '</td><td>' + col('tipo_material') + '</td><td>' + col('empaque') + '</td></tr>'
     + '<tr><td><b>MARCA / DIVISIÓN DE 3M:</b><br>' + e(o.marca) + '</td><td><b>MODELO:</b><br>' + e(o.modelo) + '</td><td><b>DESCRIPCIÓN:</b><br>' + e(o.descripcion) + '</td><td><b>FRECUENCIA:</b><br>' + e(o.frecuencia) + '</td></tr>'
     + '<tr><td><b>' + e(o.uso) + '</b></td><td><b>CÓDIGO PROVEEDOR:</b><br>' + e(o.codigo_proveedor) + '</td><td><b>COSTO:</b> ' + e(o.costo) + '<br><b>PRECIO COTIZADO:</b> ' + e(o.precio_cotizado) + '<br><b>PRECIO DE VENTA:</b> ' + e(o.precio_venta) + '</td><td><b>MÍNIMO:</b> ' + e(o.minimo) + '<br><b>MÁXIMO:</b> ' + e(o.maximo) + '</td></tr>'
+    + (function(){ var L = alComps(o).slice(), filas = Math.max(5, L.length); while (L.length < filas) L.push({np: '', desc: ''});
+        return '<tr><td colspan="4" style="padding:4px 5px"><b>COMPONENTES DEL MATERIAL:</b><table style="margin-top:3px"><tr><td class="h" style="width:22px;text-align:center">#</td><td class="h" style="width:32%">NO. DE PARTE</td><td class="h">DESCRIPCIÓN</td></tr>'
+          + L.map(function(c, i){ return '<tr><td style="text-align:center;height:14px">' + (i + 1) + '</td><td><b>' + e(c.np) + '</b></td><td>' + e(c.desc) + '</td></tr>'; }).join('') + '</table></td></tr>'; })()
     + '<tr><td colspan="4"><b>CLÁUSULAS.</b><br>1. Si el consumo es menor a lo establecido, solo se comprará lo consumido en el año.<br>2. Si el consumo es mayor a lo establecido en el Alta de material, el usuario deberá justificar si se necesita comprar más material.<br>'
     + 'A. Los nuevos productos para Termoformado o Conversión pasan por Dirección, Proyectos, Costos, Compras y Almacén.<br>B. Los nuevos productos para Comercialización pasan por Ventas, Dirección, Compras y Almacén.<br>C. Los subproductos internos solo los firman Costos y Almacén.</td></tr></table>'
     + '<table style="margin-top:6px;table-layout:fixed"><tr>' + firmas + '</tr></table>'
