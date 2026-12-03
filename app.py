@@ -7206,14 +7206,23 @@ def alta_crear():
     _alta_copiar_campos(o, d, ('justificacion', 'planta', 'tipo_alta', 'tipo_material', 'empaque', 'empaque_otro',
                                'marca', 'modelo', 'descripcion', 'frecuencia', 'minimo', 'maximo', 'uso',
                                'codigo_proveedor', 'costo', 'precio_cotizado', 'precio_venta'))
-    # Componentes del material: lineas con numero de parte y descripcion
+    # Componentes del material: lineas con numero de parte y % de material del que se compone
     comps = []
     for c in (d.get('componentes') or [])[:50] if isinstance(d.get('componentes'), list) else []:
         if isinstance(c, dict):
             np_ = str(c.get('np') or '').strip().upper()[:60]
-            desc = str(c.get('desc') or '').strip().upper()[:200]
-            if np_ or desc:
-                comps.append({'np': np_, 'desc': desc})
+            pct_txt = str(c.get('pct') or '').strip().replace('%', '').replace(',', '.')
+            if not np_ and not pct_txt:
+                continue
+            try:
+                pct = round(float(pct_txt), 2)
+            except ValueError:
+                return jsonify({'ok': False, 'error': 'Porcentaje inválido en el componente ' + (np_ or '?')}), 400
+            if not np_ or pct <= 0 or pct > 100:
+                return jsonify({'ok': False, 'error': 'Cada componente necesita No. de parte y un % entre 0 y 100'}), 400
+            comps.append({'np': np_, 'pct': pct})
+    if comps and abs(sum(c['pct'] for c in comps) - 100) > 0.01:
+        return jsonify({'ok': False, 'error': 'Los porcentajes de los componentes deben sumar 100%'}), 400
     o['componentes'] = comps
     falta = [n for k, n in (('justificacion', 'Justificación'), ('planta', 'Planta'), ('tipo_alta', 'Tipo de alta'),
                             ('tipo_material', 'Tipo de material'), ('empaque', 'Empaque'), ('marca', 'Marca'),
