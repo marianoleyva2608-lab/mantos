@@ -4219,6 +4219,9 @@ async function initReqForm(){
       if(s.k==='realizo' && currentUser){
         inner='<div style="font-size:12px;color:#2e7d32;margin-bottom:6px">✓ Sesión iniciada como '+currentUser.nombre+' — no hace falta volver a poner correo/PIN</div>'
           +'<button data-sigkey="realizo" data-estado="aprobado" onclick="reqFirmarSesion(this)" style="width:100%;padding:8px 14px;background:#1a5c2a;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">&#128274;&nbsp; Firmar</button>';
+      } else if(s.k!=='realizo'){
+        // El solicitante no firma por sus supervisores: solo ve que queda pendiente
+        inner='<div style="font-size:12px;color:#888;background:#f5f5f5;border-radius:6px;padding:8px 10px">&#8987; Firmará después de que envíes la requisición</div>';
       } else {
         inner='<input id="req-sig-email-'+s.k+'" type="email" placeholder="Correo electrónico" style="width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;margin-bottom:6px;box-sizing:border-box">'
           +'<input id="req-sig-pin-'+s.k+'" type="password" placeholder="PIN personal" maxlength="20" style="width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;letter-spacing:3px;box-sizing:border-box;margin-bottom:6px">'
