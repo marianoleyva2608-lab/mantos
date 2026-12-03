@@ -2918,6 +2918,7 @@ authInit();
           <option value="Ingeniería">Ingeniería</option>
           <option value="Compras">Compras</option>
           <option value="Almacén">Almacén</option>
+          <option value="Recursos Humanos">Recursos Humanos</option>
           <option value="otro">+ Otro departamento...</option>
         </select>
         <input id="req-departamento-otro" type="text" placeholder="Escribe el departamento..." style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;font-size:14px;box-sizing:border-box;margin-top:6px;display:none">
@@ -4034,6 +4035,45 @@ async function reqSubirAdjuntos(input){
 }
 var _reqRowCount=1;
 
+// Departamento según el correo del usuario (ej. rh@ad-pack.com.mx → Recursos Humanos)
+var _REQ_DEPTOS_CORREO=[
+  [/^(rh|rrhh|recursos ?humanos|recursoshumanos|capital ?humano|nominas?)$/,'Recursos Humanos'],
+  [/mantenimiento|^mtto/,'Mantenimiento'],
+  [/calidad/,'Calidad'],
+  [/ingenieria/,'Ingeniería'],
+  [/compras/,'Compras'],
+  [/almacen/,'Almacén'],
+  [/proyectos?/,'Proyectos'],
+  [/produccion/,'Producción'],
+  [/ventas|comercial/,'Ventas'],
+  [/costos/,'Costos'],
+  [/contabilidad|finanzas|tesoreria/,'Contabilidad'],
+  [/sistemas|^ti$|^it$/,'Sistemas'],
+  [/logistica|embarques/,'Logística'],
+  [/seguridad|ehs/,'Seguridad e Higiene'],
+  [/direccion|presidencia/,'Dirección']
+];
+function reqDeptoDeCorreo(email){
+  var u=String(email||'').split('@')[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[._-]+/g,' ').trim();
+  if(!u) return '';
+  // Primero el correo completo (rh, rrhh...), luego cada parte (operacion.proyectos → proyectos)
+  var partes=[u].concat(u.split(' ').reverse());
+  for(var i=0;i<partes.length;i++){
+    for(var j=0;j<_REQ_DEPTOS_CORREO.length;j++){ if(_REQ_DEPTOS_CORREO[j][0].test(partes[i])) return _REQ_DEPTOS_CORREO[j][1]; }
+  }
+  return '';
+}
+function reqSetDepto(nombre){
+  var sel=document.getElementById('req-departamento'); if(!sel||!nombre) return;
+  var existe=Array.prototype.some.call(sel.options,function(o){return o.value===nombre;});
+  if(!existe){
+    var op=document.createElement('option'); op.value=nombre; op.textContent=nombre;
+    var otro=sel.querySelector('option[value="otro"]'); sel.insertBefore(op,otro||null);
+  }
+  sel.value=nombre;
+  var o=document.getElementById('req-departamento-otro'); if(o) o.style.display='none';
+}
+
 function reqDeptoChange(sel){
   var otro=document.getElementById('req-departamento-otro');
   if(!otro) return;
@@ -4130,7 +4170,7 @@ function reqAplicarPrefill(){
   _reqOrigenCot=p.origen_id||null;
   var _rd=document.querySelector('input[name="req-tipo-doc"][value="requisicion"]'); if(_rd){ _rd.checked=true; reqAplicarTipoDoc(); }
   var set=function(elId,v){var el=document.getElementById(elId); if(el&&v) el.value=v;};
-  set('req-planta',p.planta); set('req-departamento',p.departamento);
+  set('req-planta',p.planta); reqSetDepto(p.departamento);
   set('req-justificacion',p.justificacion);
   set('req-alcance',(p.alcance?p.alcance+'\n':'')+'Basada en la solicitud de cotización '+p.origen+'.');
   p.items.forEach(function(it,i){
@@ -4162,7 +4202,7 @@ async function initReqForm(){
   var solEl=document.getElementById('req-solicitante');
   if(solEl) solEl.value=(window.currentUser&&window.currentUser.nombre)||'';
   var depEl=document.getElementById('req-departamento');
-  if(depEl) depEl.value='Mantenimiento';
+  if(depEl) reqSetDepto(reqDeptoDeCorreo((window.currentUser&&window.currentUser.email)||'')||'Mantenimiento');
   var depOtro=document.getElementById('req-departamento-otro');
   if(depOtro) depOtro.style.display='none';
   var norm=document.querySelector('input[name="req-tipo"][value="Normal"]');
