@@ -6468,7 +6468,7 @@ function altaVer(id){
   var kv = function(l, v){ return '<b>' + l + '</b><div>' + (alEsc(v) || '<span style="color:#aaa">—</span>') + '</div>'; };
   var emp = o.empaque === 'Otro' ? 'Otro: ' + (o.empaque_otro || '') : o.empaque;
   var admin = typeof userIsAdmin === 'function' && userIsAdmin();
-  var h = '<div class="al-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
+  var h = altaFlujoHtml(o) + '<div class="al-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
     + '<div style="font-size:20px;font-weight:800;color:#1F5C2E">' + alFolio(o) + '</div>'
     + '<div style="display:flex;gap:6px"><button class="inv-btn" style="background:#1565C0" onclick="altaImprimir()">&#128424; Imprimir</button>'
     + (admin ? '<button class="inv-btn" style="background:#888" onclick="altaBorrar()">&#128465;</button>' : '') + '</div></div>'
@@ -6497,6 +6497,32 @@ function altaVer(id){
   }
   document.getElementById('alta-v-ver').innerHTML = h;
   alVista('ver');
+}
+// Diagrama del flujo (igual al de Requisiciones): Solicitó + departamentos de la ruta
+function altaFlujoHtml(o){
+  var firmas = o.firmas || {};
+  var pasos = [{k: 'solicito', l: 'Solicitó'}].concat((_al.rutas[o.ruta] || []).map(function(k){ return {k: k, l: alNombreDepto(k).replace(' / S. Cliente', '')}; }));
+  var rech = (_al.rutas[o.ruta] || []).find(function(k){ return firmas[k] && firmas[k].estado === 'rechazado'; });
+  var col = {ok: '#1a5c2a', pendiente: '#e65100', rechazado: '#c62828', inactivo: '#bdbdbd'};
+  var bg = {ok: '#e8f5e9', pendiente: '#fff3e0', rechazado: '#fce4ec', inactivo: '#f5f5f5'};
+  var h = '<div class="al-card" style="overflow-x:auto"><div style="display:flex;align-items:center;min-width:' + (pasos.length * 85) + 'px">';
+  pasos.forEach(function(p, i){
+    var st;
+    if (p.k === 'solicito') st = 'ok';
+    else if (rech === p.k) st = 'rechazado';
+    else if (firmas[p.k] && firmas[p.k].estado === 'aprobado') st = 'ok';
+    else if (!rech && o.siguiente === p.k) st = 'pendiente';
+    else st = 'inactivo';
+    var ic = {ok: '&#10003;', pendiente: '&#8987;', rechazado: '&#10005;', inactivo: (i + 1)}[st];
+    var quien = p.k === 'solicito' ? o.solicitante : ((firmas[p.k] || {}).nombre || '');
+    h += '<div style="display:flex;flex-direction:column;align-items:center;flex:1;min-width:80px">'
+      + '<div style="width:34px;height:34px;border-radius:50%;background:' + bg[st] + ';border:2px solid ' + col[st] + ';color:' + col[st] + ';display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px">' + ic + '</div>'
+      + '<div style="font-size:10px;color:' + col[st] + ';font-weight:700;text-align:center;margin-top:4px">' + alEsc(p.l) + '</div>'
+      + (quien ? '<div style="font-size:9px;color:#888;text-align:center">' + alEsc(quien.split(' ').slice(0, 2).join(' ')) + '</div>' : '')
+      + '</div>';
+    if (i < pasos.length - 1) h += '<div style="flex:0.5;height:2px;background:' + (st === 'ok' ? '#1a5c2a' : '#ddd') + ';margin-bottom:16px"></div>';
+  });
+  return h + '</div></div>';
 }
 async function altaFirmar(estado){
   var o = _al.actual, err = document.getElementById('al-fc-err'), campos = {};
