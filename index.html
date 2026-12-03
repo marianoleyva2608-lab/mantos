@@ -6314,8 +6314,8 @@ function invBorrarArt(){
         </div>
         <div class="al-g3" style="margin-top:8px">
           <div><span class="inv-lbl">Costo del producto</span><input class="inv-in" id="al-costo" inputmode="decimal" placeholder="$"></div>
-          <div><span class="inv-lbl">Precio cotizado</span><input class="inv-in" id="al-precio_cotizado" inputmode="decimal" placeholder="$"></div>
-          <div><span class="inv-lbl">Precio de venta</span><input class="inv-in" id="al-precio_venta" inputmode="decimal" placeholder="$"></div>
+          <div class="al-precio"><span class="inv-lbl">Precio cotizado</span><input class="inv-in" id="al-precio_cotizado" inputmode="decimal" placeholder="$"></div>
+          <div class="al-precio"><span class="inv-lbl">Precio de venta</span><input class="inv-in" id="al-precio_venta" inputmode="decimal" placeholder="$"></div>
         </div>
         <span class="inv-lbl" style="margin-top:8px">Componentes del material (números de parte)</span>
         <div id="al-comp-lista"></div>
@@ -6353,6 +6353,11 @@ var AL_TXT = ['justificacion', 'empaque_otro', 'marca', 'modelo', 'descripcion',
 function alEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function alFolio(o){ return 'ALT-' + String(o.folio).padStart(4, '0'); }
 function alYo(){ return ((currentUser && currentUser.email) || '').toLowerCase(); }
+// Proyectos (su firmante o su alterno) no ve el precio cotizado ni el precio de venta
+function alOcultaPrecios(){
+  var p = (_al.firmantes.proyectos || '').toLowerCase();
+  return !!p && (alYo() === p || (_al.alternos[p] || '') === alYo());
+}
 function alNombreDepto(k){ var d = _al.deptos.find(function(x){ return x[0] === k; }); return d ? d[1] : k; }
 function alPuedeFirmar(o){
   if (!o.siguiente) return false;
@@ -6448,6 +6453,7 @@ function altaNueva(){
   document.getElementById('al-err').textContent = '';
   document.getElementById('al-comp-lista').innerHTML = '';
   for (var i = 0; i < 3; i++) altaCompAgregar();
+  document.querySelectorAll('#alta-v-nueva .al-precio').forEach(function(el){ el.style.display = alOcultaPrecios() ? 'none' : ''; });
   altaOpcCambio();
   alVista('nueva');
 }
@@ -6520,7 +6526,7 @@ function altaVer(id){
     + '<div class="al-kv">' + kv('No. parte interno', o.numero_parte) + kv('Justificación', o.justificacion) + kv('Planta', o.planta) + kv('Tipo de alta', o.tipo_alta)
     + kv('Tipo de material', o.tipo_material) + kv('Empaque', emp) + kv('Uso', o.uso) + kv('Marca / División 3M', o.marca) + kv('Modelo', o.modelo)
     + kv('Descripción', o.descripcion) + kv('Código proveedor', o.codigo_proveedor) + kv('Frecuencia', o.frecuencia) + kv('Mínimo / Máximo', (o.minimo || '—') + ' / ' + (o.maximo || '—'))
-    + kv('Costo', o.costo) + kv('Precio cotizado', o.precio_cotizado) + kv('Precio de venta', o.precio_venta) + '</div>' + alCompHtml(o) + '</div>';
+    + kv('Costo', o.costo) + (alOcultaPrecios() ? '' : kv('Precio cotizado', o.precio_cotizado) + kv('Precio de venta', o.precio_venta)) + '</div>' + alCompHtml(o) + '</div>';
   h += '<div class="al-card"><div class="al-sec">Autorizaciones</div>' + (_al.rutas[o.ruta] || []).map(function(k){
     var f = (o.firmas || {})[k], color = '#bbb', txt = 'Pendiente', ic = '·';
     if (f && f.estado === 'aprobado') { color = '#2E7D32'; ic = '&#10003;'; txt = 'Aprobó ' + alEsc(f.nombre) + (f.alterno_de ? ' (alterno)' : '') + (f.en_paralelo ? ' (en paralelo)' : '') + ' · ' + alEsc(f.fecha); }
@@ -6617,7 +6623,7 @@ function altaImprimir(){
     + '<tr><td class="h">PLANTA</td><td class="h">TIPO DE ALTA DE MATERIAL</td><td class="h">TIPO DE MATERIAL</td><td class="h">EMPAQUE O PRESENTACIÓN</td></tr>'
     + '<tr><td>' + col('planta') + '</td><td>' + col('tipo_alta') + '</td><td>' + col('tipo_material') + '</td><td>' + col('empaque') + '</td></tr>'
     + '<tr><td><b>MARCA / DIVISIÓN DE 3M:</b><br>' + e(o.marca) + '</td><td><b>MODELO:</b><br>' + e(o.modelo) + '</td><td><b>DESCRIPCIÓN:</b><br>' + e(o.descripcion) + '</td><td><b>FRECUENCIA:</b><br>' + e(o.frecuencia) + '</td></tr>'
-    + '<tr><td><b>' + e(o.uso) + '</b></td><td><b>CÓDIGO PROVEEDOR:</b><br>' + e(o.codigo_proveedor) + '</td><td><b>COSTO:</b> ' + e(o.costo) + '<br><b>PRECIO COTIZADO:</b> ' + e(o.precio_cotizado) + '<br><b>PRECIO DE VENTA:</b> ' + e(o.precio_venta) + '</td><td><b>MÍNIMO:</b> ' + e(o.minimo) + '<br><b>MÁXIMO:</b> ' + e(o.maximo) + '</td></tr>'
+    + '<tr><td><b>' + e(o.uso) + '</b></td><td><b>CÓDIGO PROVEEDOR:</b><br>' + e(o.codigo_proveedor) + '</td><td><b>COSTO:</b> ' + e(o.costo) + (alOcultaPrecios() ? '' : '<br><b>PRECIO COTIZADO:</b> ' + e(o.precio_cotizado) + '<br><b>PRECIO DE VENTA:</b> ' + e(o.precio_venta)) + '</td><td><b>MÍNIMO:</b> ' + e(o.minimo) + '<br><b>MÁXIMO:</b> ' + e(o.maximo) + '</td></tr>'
     + (function(){ var L = alComps(o).slice(), filas = Math.max(5, L.length); while (L.length < filas) L.push({np: '', desc: ''});
         return '<tr><td colspan="4" style="padding:4px 5px"><b>COMPONENTES DEL MATERIAL:</b><table style="margin-top:3px"><tr><td class="h" style="width:22px;text-align:center">#</td><td class="h" style="width:32%">NO. DE PARTE</td><td class="h">DESCRIPCIÓN</td></tr>'
           + L.map(function(c, i){ return '<tr><td style="text-align:center;height:14px">' + (i + 1) + '</td><td><b>' + e(c.np) + '</b></td><td>' + e(c.desc) + '</td></tr>'; }).join('') + '</table></td></tr>'; })()
