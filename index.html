@@ -391,6 +391,16 @@ window._jsQRLoaded=false;
       </div>
     </div>
 
+    <!-- FIRMANTES DE ALTA DE MATERIAL (solo administradores) -->
+    <div id="panel-firmantes-alta" style="background:#fff;margin:12px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.12);overflow:hidden;display:none">
+      <div style="background:#1a5c2a;color:#fff;padding:10px 16px;font-weight:700;font-size:13px">&#128230; Firmantes de Alta de material</div>
+      <div style="padding:14px">
+        <div style="font-size:11px;color:#888;margin-bottom:10px">Solo esta persona (o su alterno) puede firmar ese departamento y recibe el aviso por correo.</div>
+        <div id="alta-firmantes-form"></div>
+        <button onclick="altaGuardarFirmantes()" style="width:100%;background:#1a5c2a;color:#fff;border:none;padding:10px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">&#10003; Guardar firmantes</button>
+        <div id="alta-firmantes-msg" style="margin-top:8px;font-size:12px;color:#2e7d32;text-align:center"></div>
+      </div>
+    </div>
     <!-- VALIDADORES POR DEFECTO DE REQUISICIONES (solo administradores) -->
     <div id="panel-validadores-req" style="background:#fff;margin:12px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.12);overflow:hidden">
       <div style="background:#1a5c2a;color:#fff;padding:10px 16px;font-weight:700;font-size:13px">&#128231; Correos fijos para Requisiciones</div>
@@ -1656,6 +1666,8 @@ function loadSettingsPage(){
   loadUsersList();
   var panelVal = document.getElementById('panel-validadores-req');
   if (panelVal) panelVal.style.display = userIsAdmin() ? '' : 'none';
+  var panelAlta = document.getElementById('panel-firmantes-alta');
+  if (panelAlta) { panelAlta.style.display = userIsAdmin() ? '' : 'none'; if (userIsAdmin() && typeof altaRenderFirmantesForm === 'function') altaRenderFirmantesForm(); }
   fetch('/api/ajustes').then(function(r){return r.json();}).then(function(aj){
     var elA = document.getElementById('cfg-email-aprobador');
     if(elA) elA.value = aj.email_aprobador || '';
@@ -6262,13 +6274,6 @@ function invBorrarArt(){
         <input class="inv-in" id="alta-buscar" placeholder="Buscar folio, descripción, marca, No. parte…" oninput="altaRenderLista()" style="margin-bottom:6px">
         <div id="alta-lista"><div style="color:#888;padding:10px 0">Cargando…</div></div>
       </div>
-      <div class="al-card" id="alta-admin" style="display:none">
-        <div class="al-sec">Firmantes por departamento</div>
-        <div style="font-size:13px;color:#62748a;margin-bottom:8px">Solo esta persona (o su alterno, configurado en Configuración &rarr; Aprobadores alternos) puede firmar ese departamento. También recibe el aviso por correo.</div>
-        <div id="alta-firmantes-form"></div>
-        <button class="inv-btn" style="background:#1F5C2E;width:100%;margin-top:6px" onclick="altaGuardarFirmantes()">&#10003; Guardar firmantes</button>
-        <div id="alta-firmantes-msg" style="font-size:13px;color:#2e7d32;text-align:center;margin-top:6px"></div>
-      </div>
     </div>
 
     <!-- NUEVA -->
@@ -6354,14 +6359,12 @@ function altaAtras(){ if (_al.vista === 'lista') showPage('menu'); else { alVist
 async function altaAbrir(idDirecto){
   showPage('alta');
   alVista('lista');
-  document.getElementById('alta-admin').style.display = (typeof userIsAdmin === 'function' && userIsAdmin()) ? '' : 'none';
   try {
     var f = await (await fetch('/api/altas/firmantes')).json();
     _al.firmantes = f.firmantes || {}; _al.deptos = f.deptos || []; _al.rutas = f.rutas || {};
     var aj = await (await fetch('/api/ajustes')).json();
     try { _al.alternos = JSON.parse(aj.aprobadores_alternos || '{}'); } catch (e) { _al.alternos = {}; }
   } catch (e) {}
-  altaRenderFirmantesForm();
   await altaCargar();
   if (idDirecto) altaVer(idDirecto);
 }
@@ -6403,8 +6406,10 @@ function altaRenderLista(){
   }).join('');
 }
 
-function altaRenderFirmantesForm(){
-  document.getElementById('alta-firmantes-form').innerHTML = _al.deptos.map(function(d){
+async function altaRenderFirmantesForm(){
+  var el = document.getElementById('alta-firmantes-form'); if (!el) return;
+  try { var f = await (await fetch('/api/altas/firmantes')).json(); _al.firmantes = f.firmantes || {}; _al.deptos = f.deptos || []; _al.rutas = f.rutas || {}; } catch (e) {}
+  el.innerHTML = _al.deptos.map(function(d){
     return '<span class="inv-lbl">' + alEsc(d[1]) + '</span><input class="inv-in" type="email" list="cfg-users-emails" id="al-f-' + d[0] + '" value="' + alEsc(_al.firmantes[d[0]] || '') + '" placeholder="correo del firmante" style="margin-bottom:8px">';
   }).join('');
 }
@@ -6416,7 +6421,6 @@ async function altaGuardarFirmantes(){
   if (!r.ok) { msg.style.color = '#b23'; msg.textContent = r.error || 'Error'; return; }
   _al.deptos.forEach(function(d){ _al.firmantes[d[0]] = body['email_alta_' + d[0]].toLowerCase(); });
   msg.style.color = '#2e7d32'; msg.textContent = '✓ Guardado';
-  altaRenderLista();
 }
 
 function altaNueva(){
