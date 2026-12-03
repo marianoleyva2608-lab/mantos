@@ -5294,6 +5294,9 @@ async function verReq(id){
                  +(_sinCot?_btnAprDis:'<button data-reqid="'+id+'" data-sigkey="'+key+'" data-estado="aprobado" onclick="verReqFirmarSesion(this)" style="flex:1;padding:8px 10px;background:#1a5c2a;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">&#128274; Aprobar</button>'))
               : ('<button data-reqid="'+id+'" data-sigkey="'+key+'" data-estado="aprobado" onclick="verReqFirmarSesion(this)" style="flex:1;padding:8px 14px;background:#1a5c2a;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">&#128274; Validar</button>'))
             +'</div>';
+        } else if(key!=='realizo' && currentUser && currentUser.email && (o.solicitante_email||'').toLowerCase()===currentUser.email.toLowerCase()){
+          // El solicitante no ve las opciones de firma de sus supervisores: solo el estado
+          h+='<div style="font-size:12px;color:#e65100;background:#fff3e0;border-radius:6px;padding:8px 10px">&#8987; Pendiente de firma'+(emailAsignado?(' de '+escHtml(emailAsignado)):'')+'</div>';
         } else {
           h+='<input id="ver-sig-email-'+key+'"'+(key==='aprobo'?(' data-permitidos="'+escHtml([emailAsignado,(_altAj[(emailAsignado||'').toLowerCase()]||'')].join(',').toLowerCase())+'" oninput="reqMontoMostrar(this)" onchange="reqMontoMostrar(this)"'):'')+' type="email" placeholder="Tu correo electrónico" style="width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;margin-bottom:6px;box-sizing:border-box">'
             +'<input id="ver-sig-pin-'+key+'" type="password" placeholder="PIN personal" maxlength="20" style="width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;letter-spacing:3px;box-sizing:border-box;margin-bottom:6px">'
