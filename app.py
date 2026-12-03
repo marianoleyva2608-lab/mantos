@@ -7072,6 +7072,8 @@ ALTA_DEPTOS = [
     ('costos', 'Costos'), ('compras', 'Compras'), ('almacen', 'Almacén'),
 ]
 ALTA_NOMBRE = dict(ALTA_DEPTOS)
+# Firmante en paralelo: puede firmar ese paso en lugar del titular (basta con una de las dos firmas)
+ALTA_PARALELO = {'direccion': ('direccion2', 'Gabriela Herrera')}
 ALTA_RUTAS = {
     'A': ['direccion', 'proyectos', 'costos', 'compras', 'almacen'],
     'B': ['ventas', 'direccion', 'compras', 'almacen'],
@@ -7102,7 +7104,8 @@ def _alta_ruta(planta, uso=''):
 def _alta_firmantes():
     rows = sb.select('ajustes', select='clave,valor', clave='like.email_alta_*')
     m = {r['clave'][len('email_alta_'):]: (r.get('valor') or '').strip().lower() for r in rows}
-    return {k: m.get(k, '') for k, _ in ALTA_DEPTOS}
+    claves = [k for k, _ in ALTA_DEPTOS] + [p[0] for p in ALTA_PARALELO.values()]
+    return {k: m.get(k, '') for k in claves}
 
 
 def _alta_siguiente(o):
@@ -7126,8 +7129,11 @@ def _alta_link(o):
 
 def _alta_avisar(o, depto):
     """Correo al firmante del departamento (y a su alterno)."""
-    dest = _alta_firmantes().get(depto) or ''
-    if not dest:
+    firmantes = _alta_firmantes()
+    dest = firmantes.get(depto) or ''
+    par = ALTA_PARALELO.get(depto)
+    dest_par = (firmantes.get(par[0]) or '') if par else ''
+    if not dest and not dest_par:
         return
     link = _alta_link(o)
     e = lambda k: html_escape(str(o.get(k) or '-'))
@@ -7138,6 +7144,10 @@ def _alta_avisar(o, depto):
               + link + '">' + link + '</a></p>')
     asunto = 'Alta de material ' + _alta_folio(o) + ' pendiente (' + ALTA_NOMBRE[depto] + ')'
     try:
+        if dest_par and dest_par != dest:
+            enviar_correo(dest_par, asunto + ' — firma en paralelo', cuerpo, nombre_remitente=o.get('solicitante') or None)
+        if not dest:
+            return
         enviar_correo(dest, asunto, cuerpo, nombre_remitente=o.get('solicitante') or None)
         alt = aprobadores_alternos().get(dest)
         if alt:
@@ -7169,7 +7179,8 @@ def _alta_copiar_campos(o, d, permitidos):
 
 @app.route('/api/altas/firmantes', methods=['GET'])
 def alta_get_firmantes():
-    return jsonify({'firmantes': _alta_firmantes(), 'deptos': ALTA_DEPTOS, 'rutas': ALTA_RUTAS})
+    return jsonify({'firmantes': _alta_firmantes(), 'deptos': ALTA_DEPTOS, 'rutas': ALTA_RUTAS,
+                    'paralelo': {k: list(v) for k, v in ALTA_PARALELO.items()}})
 
 
 @app.route('/api/altas', methods=['GET'])
@@ -7249,16 +7260,23 @@ def alta_firmar(aid):
     sig = _alta_siguiente(o)
     if not sig or depto != sig:
         return jsonify({'ok': False, 'error': 'No es el turno de este departamento'}), 409
-    asignado = _alta_firmantes().get(depto) or ''
+    firmantes = _alta_firmantes()
+    asignado = firmantes.get(depto) or ''
+    par = ALTA_PARALELO.get(depto)
+    asignado_par = (firmantes.get(par[0]) or '') if par else ''
     firmante = firma['email'].strip().lower()
-    if not asignado:
+    if not asignado and not asignado_par:
         return jsonify({'ok': False, 'error': 'Falta configurar el correo de ' + ALTA_NOMBRE[depto] + ' en Alta de material'}), 400
     firma.pop('alterno_de', None)
+    firma.pop('en_paralelo', None)
     if firmante != asignado:
-        if aprobadores_alternos().get(asignado) == firmante:
+        if asignado and aprobadores_alternos().get(asignado) == firmante:
             firma['alterno_de'] = asignado
+        elif asignado_par and firmante == asignado_par:
+            firma['en_paralelo'] = par[1]
         else:
-            return jsonify({'ok': False, 'error': 'Solo puede firmar ' + asignado + ' (o su alterno)'}), 403
+            quienes = ' o '.join([x for x in (asignado, asignado_par) if x])
+            return jsonify({'ok': False, 'error': 'Solo puede firmar ' + quienes + ' (o su alterno)'}), 403
     if estado == 'aprobado':
         _alta_copiar_campos(o, d.get('campos') or {}, ALTA_CAMPOS_DEPTO.get(depto, ()))
         # El numero de parte interno lo da de alta Almacen (ultima firma, en todas las rutas)
