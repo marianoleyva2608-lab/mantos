@@ -7203,7 +7203,7 @@ def alta_crear():
     o = {}
     _alta_copiar_campos(o, d, ('justificacion', 'planta', 'tipo_alta', 'tipo_material', 'empaque', 'empaque_otro',
                                'marca', 'modelo', 'descripcion', 'frecuencia', 'minimo', 'maximo', 'uso',
-                               'codigo_proveedor', 'costo', 'precio_cotizado', 'precio_venta'))
+                               'codigo_proveedor', 'costo', 'precio_cotizado', 'precio_venta', 'componentes'))
     falta = [n for k, n in (('justificacion', 'Justificación'), ('planta', 'Planta'), ('tipo_alta', 'Tipo de alta'),
                             ('tipo_material', 'Tipo de material'), ('empaque', 'Empaque'), ('marca', 'Marca'),
                             ('descripcion', 'Descripción'), ('uso', 'Producto a comercializar / Subproducto'))
