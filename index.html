@@ -2378,6 +2378,7 @@ var TABS_CONTROLADAS = [
   {id:'qr', label:'Información QR', icon:'&#128241;', action:function(){qrAbrir();}},
   {id:'hxh', label:'Hora por Hora', icon:'&#9201;&#65039;', action:function(){hxhAbrir();}},
   {id:'checador', label:'Checador móvil', icon:'&#128205;', action:function(){cmAbrir();}},
+  {id:'alta', label:'Alta de material', icon:'&#128230;', action:function(){altaAbrir();}},
   {id:'settings', label:'Configuración', icon:'&#9881;&#65039;', action:function(){showPage('settings');}}
 ];
 
@@ -6224,6 +6225,347 @@ function invBorrarArt(){
     </div>
   </div>
 </div>
+
+<div id="page-alta" class="page" style="background:#f4f6f4;padding-bottom:30px">
+  <div class="hdr">
+    <button class="back" onclick="altaAtras()" title="Atrás">&#8249;</button>
+    <div style="flex:1"><h1 id="alta-titulo">&#128230; Alta de nuevos materiales</h1><div class="sub">Anexo 1 &mdash; autorización por departamentos</div></div>
+  </div>
+  <style>
+    .al-card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.06);margin-bottom:12px}
+    .al-sec{font-weight:800;color:#1F5C2E;font-size:13px;text-transform:uppercase;margin:4px 0 8px}
+    .al-ops{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+    .al-ops label{display:flex;align-items:center;gap:6px;border:1.5px solid #dfe5df;border-radius:10px;padding:8px 10px;font-size:14px;cursor:pointer;background:#fff}
+    .al-ops input{width:18px;height:18px;margin:0}
+    .al-ops label:has(input:checked){border-color:#1F5C2E;background:#e8f5e9;font-weight:700}
+    .al-g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .al-g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+    @media(max-width:520px){.al-g2,.al-g3{grid-template-columns:1fr}}
+    .al-li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #eef0ee;cursor:pointer}
+    .al-tag{padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+    .al-filt{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+    .al-filt button{border:1.5px solid #1F5C2E;background:#fff;color:#1F5C2E;border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer}
+    .al-filt button.on{background:#1F5C2E;color:#fff}
+    .al-step{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid #eef0ee;font-size:14px}
+    .al-dot{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;flex-shrink:0;font-size:13px}
+    .al-kv{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;font-size:14px}
+    .al-kv b{color:#555;font-weight:700}
+    @media(max-width:520px){.al-kv{grid-template-columns:1fr}}
+  </style>
+  <div style="padding:14px;max-width:760px;margin:0 auto;width:100%;box-sizing:border-box">
+
+    <!-- LISTA -->
+    <div id="alta-v-lista">
+      <button class="inv-btn" style="background:#1F5C2E;width:100%;padding:14px;font-size:16px;margin-bottom:12px" onclick="altaNueva()">&#10133; Nueva alta de material</button>
+      <div class="al-card">
+        <div class="al-filt" id="alta-filtros"></div>
+        <input class="inv-in" id="alta-buscar" placeholder="Buscar folio, descripción, marca, No. parte…" oninput="altaRenderLista()" style="margin-bottom:6px">
+        <div id="alta-lista"><div style="color:#888;padding:10px 0">Cargando…</div></div>
+      </div>
+      <div class="al-card" id="alta-admin" style="display:none">
+        <div class="al-sec">Firmantes por departamento</div>
+        <div style="font-size:13px;color:#62748a;margin-bottom:8px">Solo esta persona (o su alterno, configurado en Configuración &rarr; Aprobadores alternos) puede firmar ese departamento. También recibe el aviso por correo.</div>
+        <div id="alta-firmantes-form"></div>
+        <button class="inv-btn" style="background:#1F5C2E;width:100%;margin-top:6px" onclick="altaGuardarFirmantes()">&#10003; Guardar firmantes</button>
+        <div id="alta-firmantes-msg" style="font-size:13px;color:#2e7d32;text-align:center;margin-top:6px"></div>
+      </div>
+    </div>
+
+    <!-- NUEVA -->
+    <div id="alta-v-nueva" style="display:none">
+      <div class="al-card">
+        <div class="al-sec">Justificación de la compra</div>
+        <textarea class="inv-in" id="al-justificacion" rows="3" placeholder="¿Para qué se necesita este material?"></textarea>
+      </div>
+      <div class="al-card">
+        <div class="al-sec">Planta</div><div class="al-ops" data-al="planta"></div>
+        <div id="al-ruta-info" style="font-size:13px;color:#62748a;margin:-4px 0 10px"></div>
+        <div class="al-sec">Tipo de alta de material</div><div class="al-ops" data-al="tipo_alta"></div>
+        <div class="al-sec">Tipo de material</div><div class="al-ops" data-al="tipo_material"></div>
+        <div class="al-sec">Empaque o presentación</div><div class="al-ops" data-al="empaque"></div>
+        <input class="inv-in" id="al-empaque_otro" placeholder="Especifica el empaque/presentación" style="display:none;margin-bottom:10px">
+        <div class="al-sec">Producto a comercializar o subproducto interno</div><div class="al-ops" data-al="uso"></div>
+      </div>
+      <div class="al-card">
+        <div class="al-sec">Material</div>
+        <div class="al-g2">
+          <div><span class="inv-lbl">Marca / División de 3M *</span><input class="inv-in" id="al-marca"></div>
+          <div><span class="inv-lbl">Modelo</span><input class="inv-in" id="al-modelo"></div>
+        </div>
+        <span class="inv-lbl" style="margin-top:8px">Descripción *</span><textarea class="inv-in" id="al-descripcion" rows="2"></textarea>
+        <span class="inv-lbl" style="margin-top:8px">Código del proveedor (si es 3M: SKU de 11 dígitos)</span><input class="inv-in" id="al-codigo_proveedor">
+        <div class="al-g3" style="margin-top:8px">
+          <div><span class="inv-lbl">Frecuencia</span><input class="inv-in" id="al-frecuencia" placeholder="Mensual, anual…"></div>
+          <div><span class="inv-lbl">Mínimo</span><input class="inv-in" id="al-minimo" inputmode="decimal"></div>
+          <div><span class="inv-lbl">Máximo</span><input class="inv-in" id="al-maximo" inputmode="decimal"></div>
+        </div>
+        <div class="al-g3" style="margin-top:8px">
+          <div><span class="inv-lbl">Costo del producto</span><input class="inv-in" id="al-costo" inputmode="decimal" placeholder="$"></div>
+          <div><span class="inv-lbl">Precio cotizado</span><input class="inv-in" id="al-precio_cotizado" inputmode="decimal" placeholder="$"></div>
+          <div><span class="inv-lbl">Precio de venta</span><input class="inv-in" id="al-precio_venta" inputmode="decimal" placeholder="$"></div>
+        </div>
+      </div>
+      <div class="al-card" style="font-size:12px;color:#555;line-height:1.5">
+        <b>Cláusulas.</b><br>1. Si el consumo es menor a lo establecido, solo se comprará lo consumido en el año.<br>
+        2. Si el consumo es mayor a lo establecido en el Alta de material, el usuario deberá justificar si se necesita comprar más material.
+      </div>
+      <div id="al-err" style="color:#b23;text-align:center;min-height:18px;margin-bottom:6px"></div>
+      <button class="inv-btn" id="al-enviar" style="background:#1F5C2E;width:100%;padding:14px;font-size:16px" onclick="altaEnviar()">&#9997;&#65039; Firmar y enviar a autorización</button>
+    </div>
+
+    <!-- DETALLE -->
+    <div id="alta-v-ver" style="display:none"></div>
+  </div>
+</div>
+
+<script>
+var _al = {lista: [], filtro: 'pend', firmantes: {}, deptos: [], rutas: {}, alternos: {}, vista: 'lista', actual: null};
+var AL_OPC = {
+  planta: ['Comercialización', 'Termoformado', 'Conversión'],
+  tipo_alta: ['Nuevo material', 'Cambio de Ingeniería', 'Sustitución de material'],
+  tipo_material: ['Genera stock', 'Consumo inmediato', 'Compra única'],
+  empaque: ['Pieza', 'Caja', 'Otro'],
+  uso: ['Producto a comercializar', 'Subproducto interno']
+};
+var AL_CAMPOS = {
+  ventas: [['precio_venta', 'Precio de venta']],
+  proyectos: [['numero_parte', 'Número de parte interno *']],
+  costos: [['costo', 'Costo del producto']],
+  compras: [['codigo_proveedor', 'Código del proveedor (3M: SKU 11 dígitos)'], ['precio_cotizado', 'Precio cotizado'], ['costo', 'Costo del producto']]
+};
+var AL_TXT = ['justificacion', 'empaque_otro', 'marca', 'modelo', 'descripcion', 'codigo_proveedor', 'frecuencia', 'minimo', 'maximo', 'costo', 'precio_cotizado', 'precio_venta'];
+function alEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function alFolio(o){ return 'ALT-' + String(o.folio).padStart(4, '0'); }
+function alYo(){ return ((currentUser && currentUser.email) || '').toLowerCase(); }
+function alNombreDepto(k){ var d = _al.deptos.find(function(x){ return x[0] === k; }); return d ? d[1] : k; }
+function alPuedeFirmar(o){
+  if (!o.siguiente) return false;
+  var asig = (_al.firmantes[o.siguiente] || '').toLowerCase();
+  return !!asig && (alYo() === asig || (_al.alternos[asig] || '') === alYo());
+}
+function alVista(v){
+  _al.vista = v;
+  ['lista', 'nueva', 'ver'].forEach(function(x){ document.getElementById('alta-v-' + x).style.display = x === v ? '' : 'none'; });
+  document.getElementById('alta-titulo').innerHTML = v === 'nueva' ? '&#128230; Nueva alta de material' : '&#128230; Alta de nuevos materiales';
+  window.scrollTo(0, 0);
+}
+function altaAtras(){ if (_al.vista === 'lista') showPage('menu'); else { alVista('lista'); altaCargar(); } }
+
+async function altaAbrir(idDirecto){
+  showPage('alta');
+  alVista('lista');
+  document.getElementById('alta-admin').style.display = (typeof userIsAdmin === 'function' && userIsAdmin()) ? '' : 'none';
+  try {
+    var f = await (await fetch('/api/altas/firmantes')).json();
+    _al.firmantes = f.firmantes || {}; _al.deptos = f.deptos || []; _al.rutas = f.rutas || {};
+    var aj = await (await fetch('/api/ajustes')).json();
+    try { _al.alternos = JSON.parse(aj.aprobadores_alternos || '{}'); } catch (e) { _al.alternos = {}; }
+  } catch (e) {}
+  altaRenderFirmantesForm();
+  await altaCargar();
+  if (idDirecto) altaVer(idDirecto);
+}
+async function altaCargar(){
+  try {
+    var r = await (await fetch('/api/altas')).json();
+    if (r.error) throw new Error(r.error);
+    _al.lista = r;
+  } catch (e) {
+    document.getElementById('alta-lista').innerHTML = '<div style="color:#b23;padding:10px 0">No se pudo cargar: ' + alEsc(e.message) + '</div>';
+    return;
+  }
+  altaRenderLista();
+}
+function altaRenderLista(){
+  var yo = alYo(), admin = typeof userIsAdmin === 'function' && userIsAdmin();
+  var soyFirmante = Object.values(_al.firmantes).some(function(e){ return e && (e === yo || _al.alternos[e] === yo); });
+  var pend = _al.lista.filter(alPuedeFirmar);
+  var filtros = [['pend', 'Por firmar (' + pend.length + ')'], ['mias', 'Mis altas']];
+  if (admin || soyFirmante) filtros.push(['todas', 'Todas']);
+  if (!filtros.some(function(f){ return f[0] === _al.filtro; })) _al.filtro = 'mias';
+  document.getElementById('alta-filtros').innerHTML = filtros.map(function(f){
+    return '<button class="' + (_al.filtro === f[0] ? 'on' : '') + '" onclick="_al.filtro=\'' + f[0] + '\';altaRenderLista()">' + f[1] + '</button>';
+  }).join('');
+  var q = (document.getElementById('alta-buscar').value || '').toLowerCase();
+  var L = _al.filtro === 'pend' ? pend : _al.filtro === 'mias' ? _al.lista.filter(function(o){ return o.solicitante_email === yo; }) : _al.lista;
+  if (q) L = L.filter(function(o){ return [alFolio(o), o.descripcion, o.marca, o.modelo, o.numero_parte, o.solicitante].join(' ').toLowerCase().indexOf(q) >= 0; });
+  var el = document.getElementById('alta-lista');
+  if (!L.length) { el.innerHTML = '<div style="color:#888;padding:10px 0">Sin registros.</div>'; return; }
+  el.innerHTML = L.map(function(o){
+    var col = o.estado === 'Aprobada' ? ['#e8f5e9', '#1F5C2E'] : o.estado === 'Rechazada' ? ['#fdecea', '#b23'] : ['#fff4e0', '#9a5b00'];
+    var sub = o.estado === 'En proceso' ? 'Firma: ' + alNombreDepto(o.siguiente) : (o.numero_parte ? 'No. parte: ' + o.numero_parte : '');
+    return '<div class="al-li" onclick="altaVer(\'' + alEsc(o.id) + '\')">'
+      + '<div style="font-weight:800;color:#1F5C2E;min-width:72px">' + alFolio(o) + '</div>'
+      + '<div style="flex:1;min-width:0"><div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + alEsc(o.descripcion) + '</div>'
+      + '<div style="font-size:12px;color:#62748a">' + alEsc(o.planta) + ' · ' + alEsc(o.marca) + ' · ' + alEsc(o.solicitante) + '</div>'
+      + '<div style="font-size:12px;color:#62748a">' + alEsc(sub) + '</div></div>'
+      + '<span class="al-tag" style="background:' + col[0] + ';color:' + col[1] + '">' + alEsc(o.estado) + '</span></div>';
+  }).join('');
+}
+
+function altaRenderFirmantesForm(){
+  document.getElementById('alta-firmantes-form').innerHTML = _al.deptos.map(function(d){
+    return '<span class="inv-lbl">' + alEsc(d[1]) + '</span><input class="inv-in" type="email" list="cfg-users-emails" id="al-f-' + d[0] + '" value="' + alEsc(_al.firmantes[d[0]] || '') + '" placeholder="correo del firmante" style="margin-bottom:8px">';
+  }).join('');
+}
+async function altaGuardarFirmantes(){
+  var body = {};
+  _al.deptos.forEach(function(d){ body['email_alta_' + d[0]] = document.getElementById('al-f-' + d[0]).value.trim(); });
+  var msg = document.getElementById('alta-firmantes-msg');
+  var r = await (await fetch('/api/ajustes', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})).json();
+  if (!r.ok) { msg.style.color = '#b23'; msg.textContent = r.error || 'Error'; return; }
+  _al.deptos.forEach(function(d){ _al.firmantes[d[0]] = body['email_alta_' + d[0]].toLowerCase(); });
+  msg.style.color = '#2e7d32'; msg.textContent = '✓ Guardado';
+  altaRenderLista();
+}
+
+function altaNueva(){
+  document.querySelectorAll('#alta-v-nueva [data-al]').forEach(function(box){
+    var k = box.getAttribute('data-al');
+    box.innerHTML = AL_OPC[k].map(function(v){ return '<label><input type="radio" name="al-' + k + '" value="' + alEsc(v) + '" onchange="altaOpcCambio()"> ' + alEsc(v) + '</label>'; }).join('');
+  });
+  AL_TXT.forEach(function(k){ document.getElementById('al-' + k).value = ''; });
+  document.getElementById('al-err').textContent = '';
+  altaOpcCambio();
+  alVista('nueva');
+}
+function alRadio(k){ var r = document.querySelector('input[name="al-' + k + '"]:checked'); return r ? r.value : ''; }
+function altaOpcCambio(){
+  document.getElementById('al-empaque_otro').style.display = alRadio('empaque') === 'Otro' ? '' : 'none';
+  var p = alRadio('planta'), info = document.getElementById('al-ruta-info');
+  if (!p) { info.textContent = ''; return; }
+  var ruta = p === 'Comercialización' ? 'B' : 'A';
+  info.innerHTML = 'Ruta ' + ruta + ': ' + (_al.rutas[ruta] || []).map(alNombreDepto).join(' &rarr; ');
+}
+async function altaEnviar(){
+  var err = document.getElementById('al-err');
+  if (!currentUser) { err.textContent = 'Tu sesión expiró, vuelve a iniciar sesión'; return; }
+  var d = {solicitante: currentUser.nombre, solicitante_email: currentUser.email};
+  Object.keys(AL_OPC).forEach(function(k){ d[k] = alRadio(k); });
+  AL_TXT.forEach(function(k){ d[k] = document.getElementById('al-' + k).value.trim(); });
+  if (/3m/i.test(d.marca) && d.codigo_proveedor && !/^\d{11}$/.test(d.codigo_proveedor.replace(/[\s-]/g, ''))) {
+    err.textContent = 'El SKU de 3M debe tener 11 dígitos'; return;
+  }
+  var btn = document.getElementById('al-enviar'); btn.disabled = true;
+  try {
+    var r = await (await fetch('/api/altas', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(d)})).json();
+    if (!r.ok) { err.textContent = r.error || 'Error al guardar'; return; }
+    if (typeof showToast === 'function') showToast('✓ Alta ' + r.folio + ' enviada a autorización');
+    _al.filtro = 'mias';
+    alVista('lista'); await altaCargar();
+  } catch (e) { err.textContent = 'Error: ' + (e.message || 'sin respuesta del servidor') + ' (¿ya se desplegó y se creó la tabla en Supabase?)'; }
+  finally { btn.disabled = false; }
+}
+
+function altaVer(id){
+  var o = _al.lista.find(function(x){ return x.id === id; });
+  if (!o) { if (typeof showToast === 'function') showToast('No se encontró el alta ' + id); return; }
+  _al.actual = o;
+  var kv = function(l, v){ return '<b>' + l + '</b><div>' + (alEsc(v) || '<span style="color:#aaa">—</span>') + '</div>'; };
+  var emp = o.empaque === 'Otro' ? 'Otro: ' + (o.empaque_otro || '') : o.empaque;
+  var admin = typeof userIsAdmin === 'function' && userIsAdmin();
+  var h = '<div class="al-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
+    + '<div style="font-size:20px;font-weight:800;color:#1F5C2E">' + alFolio(o) + '</div>'
+    + '<div style="display:flex;gap:6px"><button class="inv-btn" style="background:#1565C0" onclick="altaImprimir()">&#128424; Imprimir</button>'
+    + (admin ? '<button class="inv-btn" style="background:#888" onclick="altaBorrar()">&#128465;</button>' : '') + '</div></div>'
+    + '<div style="font-size:13px;color:#62748a;margin:4px 0 10px">' + alEsc(o.fecha) + ' · Solicitó ' + alEsc(o.solicitante) + ' · Ruta ' + alEsc(o.ruta) + ' · <b>' + alEsc(o.estado) + '</b></div>'
+    + '<div class="al-kv">' + kv('No. parte interno', o.numero_parte) + kv('Justificación', o.justificacion) + kv('Planta', o.planta) + kv('Tipo de alta', o.tipo_alta)
+    + kv('Tipo de material', o.tipo_material) + kv('Empaque', emp) + kv('Uso', o.uso) + kv('Marca / División 3M', o.marca) + kv('Modelo', o.modelo)
+    + kv('Descripción', o.descripcion) + kv('Código proveedor', o.codigo_proveedor) + kv('Frecuencia', o.frecuencia) + kv('Mínimo / Máximo', (o.minimo || '—') + ' / ' + (o.maximo || '—'))
+    + kv('Costo', o.costo) + kv('Precio cotizado', o.precio_cotizado) + kv('Precio de venta', o.precio_venta) + '</div></div>';
+  h += '<div class="al-card"><div class="al-sec">Autorizaciones</div>' + (_al.rutas[o.ruta] || []).map(function(k){
+    var f = (o.firmas || {})[k], color = '#bbb', txt = 'Pendiente', ic = '·';
+    if (f && f.estado === 'aprobado') { color = '#2E7D32'; ic = '&#10003;'; txt = 'Aprobó ' + alEsc(f.nombre) + (f.alterno_de ? ' (alterno)' : '') + ' · ' + alEsc(f.fecha); }
+    else if (f && f.estado === 'rechazado') { color = '#C62828'; ic = '&#10007;'; txt = 'Rechazó ' + alEsc(f.nombre) + ' · ' + alEsc(f.fecha); }
+    else if (o.siguiente === k) { color = '#F9A825'; ic = '&#9998;'; txt = 'Le toca firmar · ' + alEsc(_al.firmantes[k] || 'sin firmante configurado'); }
+    return '<div class="al-step"><div class="al-dot" style="background:' + color + '">' + ic + '</div><div><div style="font-weight:700">' + alEsc(alNombreDepto(k)) + '</div>'
+      + '<div style="font-size:13px;color:#62748a">' + txt + '</div>' + (f && f.comentario ? '<div style="font-size:13px">&ldquo;' + alEsc(f.comentario) + '&rdquo;</div>' : '') + '</div></div>';
+  }).join('') + '</div>';
+  if (alPuedeFirmar(o)) {
+    var dep = o.siguiente, campos = (AL_CAMPOS[dep] || []).slice();
+    if (dep === 'compras' && o.ruta === 'B') campos.unshift(['numero_parte', 'Número de parte interno *']);
+    h += '<div class="al-card" style="border:2px solid #F9A825"><div class="al-sec">Tu firma como ' + alEsc(alNombreDepto(dep)) + '</div>'
+      + campos.map(function(c){ return '<span class="inv-lbl">' + c[1] + '</span><input class="inv-in al-campo" data-k="' + c[0] + '" value="' + alEsc(o[c[0]] || '') + '" style="margin-bottom:8px">'; }).join('')
+      + '<span class="inv-lbl">Comentario (obligatorio si rechazas)</span><textarea class="inv-in" id="al-fc-comentario" rows="2"></textarea>'
+      + '<div id="al-fc-err" style="color:#b23;text-align:center;min-height:18px;margin:6px 0"></div>'
+      + '<div style="display:flex;gap:8px"><button class="inv-btn" style="flex:1;background:#2E7D32;padding:14px" onclick="altaFirmar(\'aprobado\')">&#10003; Aprobar</button>'
+      + '<button class="inv-btn" style="flex:1;background:#C62828;padding:14px" onclick="altaFirmar(\'rechazado\')">&#10007; Rechazar</button></div></div>';
+  }
+  document.getElementById('alta-v-ver').innerHTML = h;
+  alVista('ver');
+}
+async function altaFirmar(estado){
+  var o = _al.actual, err = document.getElementById('al-fc-err'), campos = {};
+  document.querySelectorAll('#alta-v-ver .al-campo').forEach(function(i){ campos[i.getAttribute('data-k')] = i.value.trim(); });
+  var comentario = document.getElementById('al-fc-comentario').value.trim();
+  if (estado === 'rechazado' && !comentario) { err.textContent = 'Escribe el motivo del rechazo'; return; }
+  if (estado === 'aprobado' && 'numero_parte' in campos && !campos.numero_parte) { err.textContent = 'Asigna el número de parte interno'; return; }
+  if (estado === 'rechazado' && !confirm('¿Rechazar el alta? Se detiene el proceso.')) return;
+  var ts = new Date().toLocaleString('es-MX', {dateStyle: 'short', timeStyle: 'short'});
+  var firma = {nombre: currentUser.nombre, email: currentUser.email, fecha: ts,
+    serie: 'PKI-' + Math.random().toString(36).substr(2, 9).toUpperCase() + '-' + Date.now().toString(36).toUpperCase()};
+  try {
+    var r = await (await fetch('/api/alta/' + encodeURIComponent(o.id) + '/firmar', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({depto: o.siguiente, estado: estado, comentario: comentario, firma: firma, campos: campos})})).json();
+    if (!r.ok) { err.textContent = r.error || 'Error'; return; }
+    var i = _al.lista.findIndex(function(x){ return x.id === o.id; }); if (i >= 0) _al.lista[i] = r.alta;
+    if (typeof showToast === 'function') showToast(estado === 'aprobado' ? '✓ Firmado' : 'Alta rechazada');
+    altaVer(o.id);
+  } catch (e) { err.textContent = 'Error: ' + (e.message || 'sin respuesta del servidor') + ' (¿ya se desplegó y se creó la tabla en Supabase?)'; }
+}
+async function altaBorrar(){
+  var o = _al.actual;
+  if (!confirm('¿Eliminar definitivamente ' + alFolio(o) + '?')) return;
+  var r = await (await fetch('/api/alta/' + encodeURIComponent(o.id) + '/borrar', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({usuario: currentUser.email})})).json();
+  if (!r.ok) { alert(r.error || 'Error'); return; }
+  alVista('lista'); altaCargar();
+}
+
+// Formato impreso con el mismo acomodo del Anexo 1
+function altaImprimir(){
+  var o = _al.actual, e = alEsc;
+  var chk = function(campo, v){ return '<div class="op"><span class="bx">' + (o[campo] === v ? '&#10004;' : '') + '</span>' + e(v) + (v === 'Otro' && o.empaque === 'Otro' ? ': ' + e(o.empaque_otro) : '') + '</div>'; };
+  var col = function(campo){ return AL_OPC[campo].map(function(v){ return chk(campo, v); }).join(''); };
+  var rutaDe = function(k){ return (_al.rutas.B || []).indexOf(k) >= 0 ? 'A / B' : 'A'; };
+  var firmas = _al.deptos.map(function(d, i){
+    var f = (o.firmas || {})[d[0]] || {}, aplica = (_al.rutas[o.ruta] || []).indexOf(d[0]) >= 0;
+    var sello = !aplica ? '<div class="na">No requerida</div>' : f.estado ? '<div style="color:' + (f.estado === 'aprobado' ? '#1b5e20' : '#b71c1c') + '">' + (f.estado === 'aprobado' ? 'APROBADO' : 'RECHAZADO') + '<br><small>' + e(f.serie || '') + '</small></div>' : '';
+    return '<td><div class="ruta">' + rutaDe(d[0]) + '</div><div class="dh">' + (i + 1) + '. ' + e(d[1].toUpperCase()) + '</div><div class="lb">APROBÓ:</div><div class="sig">' + sello + '</div>'
+      + '<div class="ln">Puesto: ' + e(aplica && f.nombre ? d[1] : '') + '</div><div class="ln">Nombre: ' + e(f.nombre || '') + '</div><div class="ln">Fecha: ' + e(f.fecha || '') + '</div></td>';
+  }).join('');
+  var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + alFolio(o) + '</title><style>'
+    + '@page{size:letter landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:11px;color:#000;margin:0}'
+    + 'table{border-collapse:collapse;width:100%}td{border:1px solid #000;padding:5px;vertical-align:top}'
+    + '.t{font-size:18px;font-weight:800;text-align:center}.h{font-weight:800;background:#d9d9d9}.op{margin:3px 0}.bx{display:inline-block;width:12px;height:12px;border:1px solid #000;margin-right:6px;text-align:center;line-height:12px;font-size:10px}'
+    + '.dh{font-weight:800;text-align:center;background:#d9d9d9;padding:3px;margin:-5px -5px 4px}.ruta{text-align:center;font-weight:800;margin-bottom:6px}.lb{font-weight:700}.sig{height:48px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800}.na{color:#888;font-weight:400}.ln{border-top:1px solid #999;padding-top:2px;margin-top:2px}'
+    + '</style></head><body>'
+    + '<table><tr><td class="t" colspan="3">ALTA DE NUEVOS MATERIALES</td><td><b>Folio:</b> ' + alFolio(o) + '<br><b>Fecha:</b> ' + e(o.fecha) + '</td></tr>'
+    + '<tr><td colspan="3"><b>JUSTIFICACIÓN DE LA COMPRA:</b><br>' + e(o.justificacion) + '</td><td><b>NÚMERO DE PARTE INTERNO:</b><br><span style="font-size:16px;font-weight:800">' + e(o.numero_parte) + '</span></td></tr>'
+    + '<tr><td class="h">PLANTA</td><td class="h">TIPO DE ALTA DE MATERIAL</td><td class="h">TIPO DE MATERIAL</td><td class="h">EMPAQUE O PRESENTACIÓN</td></tr>'
+    + '<tr><td>' + col('planta') + '</td><td>' + col('tipo_alta') + '</td><td>' + col('tipo_material') + '</td><td>' + col('empaque') + '</td></tr>'
+    + '<tr><td><b>MARCA / DIVISIÓN DE 3M:</b><br>' + e(o.marca) + '</td><td><b>MODELO:</b><br>' + e(o.modelo) + '</td><td><b>DESCRIPCIÓN:</b><br>' + e(o.descripcion) + '</td><td><b>FRECUENCIA:</b><br>' + e(o.frecuencia) + '</td></tr>'
+    + '<tr><td><b>' + e(o.uso) + '</b></td><td><b>CÓDIGO PROVEEDOR:</b><br>' + e(o.codigo_proveedor) + '</td><td><b>COSTO:</b> ' + e(o.costo) + '<br><b>PRECIO COTIZADO:</b> ' + e(o.precio_cotizado) + '<br><b>PRECIO DE VENTA:</b> ' + e(o.precio_venta) + '</td><td><b>MÍNIMO:</b> ' + e(o.minimo) + '<br><b>MÁXIMO:</b> ' + e(o.maximo) + '</td></tr>'
+    + '<tr><td colspan="4"><b>CLÁUSULAS.</b><br>1. Si el consumo es menor a lo establecido, solo se comprará lo consumido en el año.<br>2. Si el consumo es mayor a lo establecido en el Alta de material, el usuario deberá justificar si se necesita comprar más material.<br>'
+    + 'A. Los nuevos productos para Termoformado o Conversión pasan por todos los departamentos para su autorización.<br>B. Los nuevos productos para Comercialización pasan por Ventas, Dirección, Compras y Almacén.</td></tr></table>'
+    + '<table style="margin-top:6px;table-layout:fixed"><tr>' + firmas + '</tr></table>'
+    + '<div style="margin-top:4px;font-size:9px">Solicitó: ' + e(o.solicitante) + ' · Estado: ' + e(o.estado) + '</div>'
+    + '<script>window.onload=function(){window.print();}<\/script></body></html>';
+  var w = window.open('', '_blank');
+  if (!w) { alert('Permite las ventanas emergentes para imprimir'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+}
+
+// Enlace directo desde el correo: /?alta=ALT0001
+(function(){
+  var id = new URLSearchParams(location.search).get('alta');
+  if (!id) return;
+  var intentar = function(n){
+    if (typeof currentUser !== 'undefined' && currentUser && typeof showPage === 'function') altaAbrir(id);
+    else if (n < 40) setTimeout(function(){ intentar(n + 1); }, 500);
+  };
+  setTimeout(function(){ intentar(0); }, 400);
+})();
+</script>
 
 <div id="page-qr" class="page" style="background:#f5f5f5;padding-bottom:30px">
   <div class="hdr">
