@@ -6358,6 +6358,7 @@ function alOcultaPrecios(){
   var p = (_al.firmantes.proyectos || '').toLowerCase();
   return !!p && (alYo() === p || (_al.alternos[p] || '') === alYo());
 }
+function alRutaDe(o){ var om = o.omitidos || []; return (_al.rutas[o.ruta] || []).filter(function(k){ return om.indexOf(k) < 0; }); }
 function alNombreDepto(k){ var d = _al.deptos.find(function(x){ return x[0] === k; }); return d ? d[1] : k; }
 function alPuedeFirmar(o){
   if (!o.siguiente) return false;
@@ -6527,7 +6528,7 @@ function altaVer(id){
     + kv('Tipo de material', o.tipo_material) + kv('Empaque', emp) + kv('Uso', o.uso) + kv('Marca / División 3M', o.marca) + kv('Modelo', o.modelo)
     + kv('Descripción', o.descripcion) + kv('Código proveedor', o.codigo_proveedor) + kv('Frecuencia', o.frecuencia) + kv('Mínimo / Máximo', (o.minimo || '—') + ' / ' + (o.maximo || '—'))
     + kv('Costo', o.costo) + (alOcultaPrecios() ? '' : kv('Precio cotizado', o.precio_cotizado) + kv('Precio de venta', o.precio_venta)) + '</div>' + alCompHtml(o) + '</div>';
-  h += '<div class="al-card"><div class="al-sec">Autorizaciones</div>' + (_al.rutas[o.ruta] || []).map(function(k){
+  h += '<div class="al-card"><div class="al-sec">Autorizaciones</div>' + alRutaDe(o).map(function(k){
     var f = (o.firmas || {})[k], color = '#bbb', txt = 'Pendiente', ic = '·';
     if (f && f.estado === 'aprobado') { color = '#2E7D32'; ic = '&#10003;'; txt = 'Aprobó ' + alEsc(f.nombre) + (f.alterno_de ? ' (alterno)' : '') + (f.en_paralelo ? ' (en paralelo)' : '') + ' · ' + alEsc(f.fecha); }
     else if (f && f.estado === 'rechazado') { color = '#C62828'; ic = '&#10007;'; txt = 'Rechazó ' + alEsc(f.nombre) + ' · ' + alEsc(f.fecha); }
@@ -6550,8 +6551,8 @@ function altaVer(id){
 // Diagrama del flujo (igual al de Requisiciones): Solicitó + departamentos de la ruta
 function altaFlujoHtml(o){
   var firmas = o.firmas || {};
-  var pasos = [{k: 'solicito', l: 'Solicitó'}].concat((_al.rutas[o.ruta] || []).map(function(k){ return {k: k, l: alNombreDepto(k).replace(' / S. Cliente', '') + ((_al.paralelo || {})[k] ? ' / ' + _al.paralelo[k][1] : '')}; }));
-  var rech = (_al.rutas[o.ruta] || []).find(function(k){ return firmas[k] && firmas[k].estado === 'rechazado'; });
+  var pasos = [{k: 'solicito', l: 'Solicitó'}].concat(alRutaDe(o).map(function(k){ return {k: k, l: alNombreDepto(k).replace(' / S. Cliente', '') + ((_al.paralelo || {})[k] ? ' / ' + _al.paralelo[k][1] : '')}; }));
+  var rech = alRutaDe(o).find(function(k){ return firmas[k] && firmas[k].estado === 'rechazado'; });
   var col = {ok: '#1a5c2a', pendiente: '#e65100', rechazado: '#c62828', inactivo: '#bdbdbd'};
   var bg = {ok: '#e8f5e9', pendiente: '#fff3e0', rechazado: '#fce4ec', inactivo: '#f5f5f5'};
   var h = '<div class="al-card" style="overflow-x:auto"><div style="display:flex;align-items:center;min-width:' + (pasos.length * 85) + 'px">';
@@ -6607,7 +6608,7 @@ function altaImprimir(){
   var col = function(campo){ return AL_OPC[campo].map(function(v){ return chk(campo, v); }).join(''); };
   var rutaDe = function(k){ return ['A', 'B', 'C'].filter(function(r){ return (_al.rutas[r] || []).indexOf(k) >= 0; }).join(' / '); };
   var firmas = _al.deptos.map(function(d, i){
-    var f = (o.firmas || {})[d[0]] || {}, aplica = (_al.rutas[o.ruta] || []).indexOf(d[0]) >= 0;
+    var f = (o.firmas || {})[d[0]] || {}, aplica = alRutaDe(o).indexOf(d[0]) >= 0;
     var sello = !aplica ? '<div class="na">No requerida</div>' : f.estado ? '<div style="color:' + (f.estado === 'aprobado' ? '#1b5e20' : '#b71c1c') + '">' + (f.estado === 'aprobado' ? 'APROBADO' : 'RECHAZADO') + '<br><small>' + e(f.serie || '') + '</small></div>' : '';
     return '<td><div class="ruta">' + rutaDe(d[0]) + '</div><div class="dh">' + (i + 1) + '. ' + e(d[1].toUpperCase()) + '</div><div class="lb">APROBÓ:</div><div class="sig">' + sello + '</div>'
       + '<div class="ln">Puesto: ' + e(aplica && f.nombre ? d[1] : '') + '</div><div class="ln">Nombre: ' + e(f.nombre || '') + '</div><div class="ln">Fecha: ' + e(f.fecha || '') + '</div></td>';
