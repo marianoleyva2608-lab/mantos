@@ -6145,7 +6145,7 @@ def _hxh_metas_guardadas():
         def clave(k):
             est, sep, desc = k.partition('||')
             return ren.get(est, est) + sep + desc
-        for campo in ('meta_h', 'costo'):
+        for campo in ('meta_h', 'costo', 'color'):
             if isinstance(g.get(campo), dict):
                 g[campo] = {clave(k): v for k, v in g[campo].items()}
         if isinstance(g.get('eliminados'), list):
@@ -6182,11 +6182,14 @@ def _hxh_aplicar_productos(cat, guardadas):
             lista.append(dict(c)); claves.add(c['estacion'] + '||' + c['descripcion'])
     metas_h = guardadas.get('meta_h') or {}
     costos = guardadas.get('costo') or {}
+    colores = guardadas.get('color') or {}
     for c in lista:
         clave = c['estacion'] + '||' + c['descripcion']
         if clave in metas_h:
             c['meta_h'] = metas_h[clave]
         c['costo'] = costos.get(clave, c.get('costo', 0))
+        if colores.get(clave):
+            c['color'] = colores[clave]
     cat['catalogo'] = lista
     return claves
 
@@ -6257,6 +6260,19 @@ def hxh_guardar_metas():
             return jsonify({'error': 'Costo inválido en ' + clave.replace('||', ' · ')}), 400
         costos[clave] = v
     guardadas['costo'] = costos
+    # Color con que se marca la Meta/h ('#rrggbb'; vacio = sin color)
+    colores = {k: v for k, v in (guardadas.get('color') or {}).items() if k in validas}
+    for clave, valor in (d.get('color') or {}).items():
+        if clave not in validas:
+            continue
+        valor = str(valor or '').strip().lower()
+        if not valor:
+            colores.pop(clave, None)
+        elif re.fullmatch(r'#[0-9a-f]{6}', valor):
+            colores[clave] = valor
+        else:
+            return jsonify({'error': 'Color inválido en ' + clave.replace('||', ' · ')}), 400
+    guardadas['color'] = colores
     for clave, valor in (d.get('meta_h') or {}).items():
         if clave not in validas:
             continue

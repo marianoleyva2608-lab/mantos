@@ -6037,7 +6037,7 @@ function invBorrarArt(){
       <div><span class="inv-lbl">Meta de scrap (%)</span><input id="hxh-cfg-scrap" class="inv-in" type="number" min="0" max="100" step="0.1" style="width:110px;margin:0"></div>
       <div style="flex:1;min-width:180px"><span class="inv-lbl">Estación</span><select id="hxh-cfg-est" class="inv-in" style="margin:0" onchange="hxhCfgPintar()"></select></div>
     </div>
-    <div style="font-size:12px;color:#62748a;margin-bottom:6px">Una fila por cada combinación Estación + Descripción. Puedes cambiar la estación, la descripción, la Meta/h y el costo de las filas existentes. Ciclo ideal y Meta turno se calculan solos.</div>
+    <div style="font-size:12px;color:#62748a;margin-bottom:6px">Una fila por cada combinación Estación + Descripción. Puedes cambiar la estación, la descripción, la Meta/h y el costo de las filas existentes. Con el cuadro de color junto a la Meta/h la marcas con el color que quieras (&#10005; lo quita); se ve igual en el tablero. Ciclo ideal y Meta turno se calculan solos.</div>
     <div style="max-height:45vh;overflow:auto;border:1px solid #eee;border-radius:10px">
       <table style="width:100%;border-collapse:collapse;font-size:13px" id="hxh-cfg-tabla"></table>
     </div>
@@ -6339,11 +6339,19 @@ function hxhAbrir(){
   }).catch(function(e){ document.getElementById('hxh-tabla').innerHTML = '<tr><td style="color:#c62828;padding:20px">' + escHtml(e.message || 'Error al cargar el catálogo') + '</td></tr>'; });
 }
 // ─── Configuracion de metas: Meta/h por estacion + descripcion y minutos del turno
-var _hxhCfgCostos = {}, _hxhCfgCambios = {}, _hxhCfgLista = [], _hxhCfgAgregar = [], _hxhCfgEliminar = [];
+var _hxhCfgCostos = {}, _hxhCfgColores = {}, _hxhCfgCambios = {}, _hxhCfgLista = [], _hxhCfgAgregar = [], _hxhCfgEliminar = [];
 function hxhCfgClave(c){ return c.estacion + '||' + c.descripcion; }
+// Color de texto legible sobre el color elegido para una meta
+function hxhColorTxt(hex){
+  var m = /^#([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '';
+  var n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#102a43' : '#fff';
+}
+function hxhColorEstilo(hex){ var t = hxhColorTxt(hex); return t ? ';background:' + hex + ';color:' + t + ';font-weight:700' : ''; }
+function hxhCfgColorDe(c){ var k = hxhCfgClave(c); return k in _hxhCfgColores ? _hxhCfgColores[k] : (c.color || ''); }
 function hxhCfgAbrir(){
-  _hxhCfgCambios = {}; _hxhCfgCostos = {}; _hxhCfgAgregar = []; _hxhCfgEliminar = [];
-  _hxhCfgLista = _hxhCat.catalogo.map(function(c){ return {estacion: c.estacion, descripcion: c.descripcion, meta_h: c.meta_h, costo: c.costo || 0}; });
+  _hxhCfgCambios = {}; _hxhCfgCostos = {}; _hxhCfgColores = {}; _hxhCfgAgregar = []; _hxhCfgEliminar = [];
+  _hxhCfgLista = _hxhCat.catalogo.map(function(c){ return {estacion: c.estacion, descripcion: c.descripcion, meta_h: c.meta_h, costo: c.costo || 0, color: c.color || ''}; });
   document.getElementById('hxh-cfg-min').value = _hxhCat.minutos_turno || 510;
   document.getElementById('hxh-cfg-scrap').value = hxhMetaScrap();
   document.getElementById('hxh-cfg-op1').value = (_hxhCat.operadores['11-12'] || []).join('\n');
@@ -6361,10 +6369,12 @@ function hxhCfgPintar(){
   var filas = _hxhCfgLista.map(function(c, n){
     if (est && c.estacion !== est) return '';
     var clave = hxhCfgClave(c), v = clave in _hxhCfgCambios ? _hxhCfgCambios[clave] : c.meta_h, m = Number(v) || 0;
-    var nuevo = _hxhCfgAgregar.some(function(x){ return hxhCfgClave(x) === clave; });
+    var nuevo = _hxhCfgAgregar.some(function(x){ return hxhCfgClave(x) === clave; }), col = hxhCfgColorDe(c);
     return '<tr style="border-bottom:1px solid #eee' + (nuevo ? ';background:#e8f5e9' : '') + '"><td style="padding:4px 8px;width:170px"><select class="inv-in" style="margin:0;width:165px;font-weight:700" title="Cambiar estación" onchange="hxhCfgRenombrar(' + n + ',\'estacion\',this)">' + _hxhCat.estaciones.map(function(e){ return '<option' + (e === c.estacion ? ' selected' : '') + '>' + escHtml(e) + '</option>'; }).join('') + '</select></td>' +
       '<td style="padding:4px 8px"><input class="inv-in" maxlength="120" value="' + escHtml(c.descripcion) + '" title="Cambiar descripción" style="margin:0;min-width:160px" onchange="hxhCfgRenombrar(' + n + ',\'descripcion\',this)"></td>' +
-      '<td style="padding:4px 8px;width:100px"><input class="inv-in" type="number" min="0" step="0.01" value="' + (v == null ? '' : Math.round(v * 100) / 100) + '" style="margin:0;width:95px;text-align:center' + (clave in _hxhCfgCambios ? ';background:#fff8e1' : '') + '" oninput="hxhCfgCambio(' + n + ',this)"></td>' +
+      '<td style="padding:4px 8px;width:165px;white-space:nowrap"><input class="inv-in" id="hxh-cfg-mi' + n + '" type="number" min="0" step="0.01" value="' + (v == null ? '' : Math.round(v * 100) / 100) + '" style="margin:0;width:95px;text-align:center' + (col ? hxhColorEstilo(col) : (clave in _hxhCfgCambios ? ';background:#fff8e1' : '')) + '" oninput="hxhCfgCambio(' + n + ',this)">' +
+        '<input type="color" value="' + (col || '#ffd43b') + '" title="Color de la meta" style="width:30px;height:30px;padding:0;border:1px solid #ccc;border-radius:6px;vertical-align:middle;margin-left:4px;cursor:pointer;background:none" oninput="hxhCfgColor(' + n + ',this.value,1)" onchange="hxhCfgColor(' + n + ',this.value)">' +
+        (col ? '<button onclick="hxhCfgColor(' + n + ',\'\')" title="Quitar color" style="border:none;background:none;cursor:pointer;color:#c62828;font-size:14px;vertical-align:middle">&#10005;</button>' : '') + '</td>' +
       '<td style="padding:6px 8px;text-align:right;background:#eef4fb" id="hxh-cfg-ci' + n + '">' + (m ? (3600 / m).toFixed(2) : '') + '</td>' +
       '<td style="padding:6px 8px;text-align:right;background:#eef4fb" id="hxh-cfg-mt' + n + '">' + (m ? hxhNum(m * min / 60, 1) : '') + '</td>' +
       '<td style="padding:4px 8px;width:100px"><input class="inv-in" type="number" min="0" step="0.01" placeholder="$0.00" value="' + (clave in _hxhCfgCostos ? _hxhCfgCostos[clave] : (c.costo || '')) + '" style="margin:0;width:95px;text-align:center' + (clave in _hxhCfgCostos ? ';background:#fff8e1' : '') + '" oninput="hxhCfgCosto(' + n + ',this)"></td>' +
@@ -6376,7 +6386,7 @@ function hxhCfgPintar(){
 function hxhCfgCambio(n, inp){
   var c = _hxhCfgLista[n], m = Number(inp.value) || 0, min = parseInt(document.getElementById('hxh-cfg-min').value, 10) || 0;
   _hxhCfgCambios[hxhCfgClave(c)] = inp.value;
-  inp.style.background = '#fff8e1';
+  if (!hxhCfgColorDe(c)) inp.style.background = '#fff8e1';
   document.getElementById('hxh-cfg-ci' + n).textContent = m ? (3600 / m).toFixed(2) : '';
   document.getElementById('hxh-cfg-mt' + n).textContent = m ? hxhNum(m * min / 60, 1) : '';
 }
@@ -6399,6 +6409,13 @@ function hxhCfgSugerir(){
   var m = clave in _hxhCfgCambios ? _hxhCfgCambios[clave] : c.meta_h, k = clave in _hxhCfgCostos ? _hxhCfgCostos[clave] : c.costo;
   if (mi.value === '' && Number(m)) mi.value = Math.round(m * 100) / 100;
   if (ci.value === '' && Number(k)) ci.value = k;
+}
+// Color elegido para la Meta/h de una fila ('' = sin color). vivo = vista previa mientras se elige
+function hxhCfgColor(n, hex, vivo){
+  _hxhCfgColores[hxhCfgClave(_hxhCfgLista[n])] = hex;
+  var inp = document.getElementById('hxh-cfg-mi' + n);
+  if (vivo && inp) { inp.style.background = hex; inp.style.color = hxhColorTxt(hex); inp.style.fontWeight = '700'; return; }
+  hxhCfgPintar();
 }
 function hxhCfgCosto(n, inp){
   _hxhCfgCostos[hxhCfgClave(_hxhCfgLista[n])] = inp.value;
@@ -6435,8 +6452,8 @@ function hxhCfgRenombrar(n, campo, inp){
   }
   err.textContent = '';
   var meta = vieja in _hxhCfgCambios ? _hxhCfgCambios[vieja] : c.meta_h;
-  var costo = vieja in _hxhCfgCostos ? _hxhCfgCostos[vieja] : c.costo;
-  delete _hxhCfgCambios[vieja]; delete _hxhCfgCostos[vieja];
+  var costo = vieja in _hxhCfgCostos ? _hxhCfgCostos[vieja] : c.costo, color = hxhCfgColorDe(c);
+  delete _hxhCfgCambios[vieja]; delete _hxhCfgCostos[vieja]; delete _hxhCfgColores[vieja];
   var eraNuevo = _hxhCfgAgregar.some(function(x){ return hxhCfgClave(x) === vieja; });
   _hxhCfgAgregar = _hxhCfgAgregar.filter(function(x){ return hxhCfgClave(x) !== vieja; });
   if (!eraNuevo && _hxhCfgEliminar.indexOf(vieja) < 0) _hxhCfgEliminar.push(vieja);
@@ -6445,6 +6462,7 @@ function hxhCfgRenombrar(n, campo, inp){
   else _hxhCfgAgregar.push(c);
   if (meta != null && meta !== '') _hxhCfgCambios[nueva] = meta;
   if (costo != null && costo !== '' && Number(costo)) _hxhCfgCostos[nueva] = costo;
+  if (color) _hxhCfgColores[nueva] = color;
   if (campo === 'estacion' && document.getElementById('hxh-cfg-est').value) document.getElementById('hxh-cfg-est').value = valor;
   hxhCfgModelos();
   hxhCfgPintar();
@@ -6453,7 +6471,7 @@ function hxhCfgQuitar(n){
   var c = _hxhCfgLista[n], clave = hxhCfgClave(c);
   if (!confirm('¿Eliminar ' + c.estacion + ' · ' + c.descripcion + '?')) return;
   _hxhCfgLista.splice(n, 1);
-  delete _hxhCfgCambios[clave]; delete _hxhCfgCostos[clave];
+  delete _hxhCfgCambios[clave]; delete _hxhCfgCostos[clave]; delete _hxhCfgColores[clave];
   var eraNuevo = _hxhCfgAgregar.some(function(x){ return hxhCfgClave(x) === clave; });
   _hxhCfgAgregar = _hxhCfgAgregar.filter(function(x){ return hxhCfgClave(x) !== clave; });
   if (!eraNuevo) _hxhCfgEliminar.push(clave);
@@ -6478,7 +6496,7 @@ function hxhCfgGuardar(){
   if (dup) { err.textContent = dup + ' está capturado más de una vez. Cada operador va en un solo horario de comida.'; return; }
   btn.disabled = true;
   fetch('/api/hxh/metas', {method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({usuario_email: invEmail(), meta_h: _hxhCfgCambios, minutos_turno: min, meta_scrap_pct: mscrap, operadores: ops, costo: costos,
+    body: JSON.stringify({usuario_email: invEmail(), meta_h: _hxhCfgCambios, minutos_turno: min, meta_scrap_pct: mscrap, operadores: ops, costo: costos, color: _hxhCfgColores,
       agregar: _hxhCfgAgregar.map(function(c){ return {estacion: c.estacion, descripcion: c.descripcion}; }), eliminar: _hxhCfgEliminar})})
     .then(invJson)
     .then(function(d){
@@ -6969,7 +6987,9 @@ function hxhPintar(){
 function hxhCalcFila(i){
   var f = _hxhFilas[i], metaH = (f.est && f.desc) ? hxhMetaH(f.est, f.desc) : 0;
   var opValido = !!hxhComidaDe(f.op), real = 0, n = 0;
-  document.getElementById('hxh-mh' + i).textContent = metaH ? hxhNum(Math.round(metaH)) : '';
+  var mhTd = document.getElementById('hxh-mh' + i), prod = metaH ? hxhProducto(f.est, f.desc) : null, mcol = prod && prod.color;
+  mhTd.textContent = metaH ? hxhNum(Math.round(metaH)) : '';
+  mhTd.style.background = mcol || ''; mhTd.style.color = mcol ? hxhColorTxt(mcol) : '';
   HXH_FRANJAS.forEach(function(fr, k){
     var td = document.getElementById('hxh-c' + i + '_' + k), v = f.reales[fr[0]];
     td.className = '';
