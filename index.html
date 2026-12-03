@@ -399,6 +399,13 @@ window._jsQRLoaded=false;
         <div id="alta-firmantes-form"></div>
         <button onclick="altaGuardarFirmantes()" style="width:100%;background:#1a5c2a;color:#fff;border:none;padding:10px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">&#10003; Guardar firmantes</button>
         <div id="alta-firmantes-msg" style="margin-top:8px;font-size:12px;color:#2e7d32;text-align:center"></div>
+        <div style="border-top:1px solid #eee;margin-top:14px;padding-top:14px">
+          <div style="font-size:13px;font-weight:700;color:#1a5c2a;margin-bottom:4px">&#128218; Catálogo de productos (componentes)</div>
+          <div style="font-size:11px;color:#888;margin-bottom:8px">Sube el Excel del inventario con las columnas <b>CÓDIGO PRODUCTO</b> y <b>DESCRIPCIÓN</b>. Reemplaza el catálogo actual. <span id="alta-cat-info"></span></div>
+          <input type="file" id="alta-cat-file" accept=".xlsx" style="width:100%;margin-bottom:8px">
+          <button onclick="altaSubirCatalogo()" style="width:100%;background:#1565C0;color:#fff;border:none;padding:10px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">&#11014;&#65039; Subir catálogo</button>
+          <div id="alta-cat-msg" style="margin-top:8px;font-size:12px;text-align:center"></div>
+        </div>
       </div>
     </div>
     <!-- VALIDADORES POR DEFECTO DE REQUISICIONES (solo administradores) -->
@@ -1667,7 +1674,7 @@ function loadSettingsPage(){
   var panelVal = document.getElementById('panel-validadores-req');
   if (panelVal) panelVal.style.display = userIsAdmin() ? '' : 'none';
   var panelAlta = document.getElementById('panel-firmantes-alta');
-  if (panelAlta) { panelAlta.style.display = userIsAdmin() ? '' : 'none'; if (userIsAdmin() && typeof altaRenderFirmantesForm === 'function') altaRenderFirmantesForm(); }
+  if (panelAlta) { panelAlta.style.display = userIsAdmin() ? '' : 'none'; if (userIsAdmin() && typeof altaRenderFirmantesForm === 'function') { altaRenderFirmantesForm(); altaInfoCatalogo(); } }
   fetch('/api/ajustes').then(function(r){return r.json();}).then(function(aj){
     var elA = document.getElementById('cfg-email-aprobador');
     if(elA) elA.value = aj.email_aprobador || '';
@@ -6317,7 +6324,8 @@ function invBorrarArt(){
           <div class="al-precio"><span class="inv-lbl">Precio cotizado</span><input class="inv-in" id="al-precio_cotizado" inputmode="decimal" placeholder="$"></div>
           <div class="al-precio"><span class="inv-lbl">Precio de venta</span><input class="inv-in" id="al-precio_venta" inputmode="decimal" placeholder="$"></div>
         </div>
-        <span class="inv-lbl" style="margin-top:8px">Componentes del material (números de parte)</span>
+        <span class="inv-lbl" style="margin-top:8px">Componentes del material (No. de parte y % de integración)</span>
+        <datalist id="al-cat-list"></datalist>
         <div id="al-comp-lista"></div>
         <div id="al-comp-total" style="text-align:right;font-weight:700;font-size:13px;color:#888;margin:2px 0 4px"></div>
         <button type="button" class="inv-btn" style="background:#e8f5e9;color:#1F5C2E;border:2px dashed #1F5C2E;width:100%;margin-top:4px" onclick="altaCompAgregar()">&#10133; Agregar componente</button>
@@ -6384,6 +6392,7 @@ async function altaAbrir(idDirecto){
     var aj = await (await fetch('/api/ajustes')).json();
     try { _al.alternos = JSON.parse(aj.aprobadores_alternos || '{}'); } catch (e) { _al.alternos = {}; }
   } catch (e) {}
+  alCargarCatalogo();
   await altaCargar();
   if (idDirecto) altaVer(idDirecto);
 }
@@ -6435,6 +6444,22 @@ async function altaRenderFirmantesForm(){
     return '<span class="inv-lbl">' + alEsc(alNombreDepto(k)) + ' en paralelo — ' + alEsc(p[1]) + '</span><input class="inv-in" type="email" list="cfg-users-emails" id="al-f-' + p[0] + '" value="' + alEsc(_al.firmantes[p[0]] || '') + '" placeholder="correo (firma en lugar de ' + alEsc(alNombreDepto(k)) + ')" style="margin-bottom:8px">';
   }).join('');
 }
+async function altaSubirCatalogo(){
+  var f = document.getElementById('alta-cat-file').files[0], msg = document.getElementById('alta-cat-msg');
+  if (!f) { msg.style.color = '#b23'; msg.textContent = 'Elige el archivo .xlsx'; return; }
+  var fd = new FormData(); fd.append('archivo', f); fd.append('usuario', currentUser ? currentUser.email : '');
+  msg.style.color = '#555'; msg.textContent = 'Subiendo…';
+  try {
+    var r = await (await fetch('/api/altas/catalogo', {method: 'POST', body: fd})).json();
+    if (!r.ok) { msg.style.color = '#b23'; msg.textContent = r.error || 'Error'; return; }
+    msg.style.color = '#2e7d32'; msg.textContent = '✓ Catálogo cargado: ' + r.total + ' productos';
+    _al.cat = null; altaInfoCatalogo();
+  } catch (e) { msg.style.color = '#b23'; msg.textContent = 'Error de conexión'; }
+}
+async function altaInfoCatalogo(){
+  var el = document.getElementById('alta-cat-info'); if (!el) return;
+  try { var c = await (await fetch('/api/altas/catalogo')).json(); el.textContent = 'Actualmente: ' + c.length + ' productos.'; } catch (e) {}
+}
 async function altaGuardarFirmantes(){
   var body = {};
   _al.deptos.forEach(function(d){ body['email_alta_' + d[0]] = document.getElementById('al-f-' + d[0]).value.trim(); });
@@ -6464,12 +6489,28 @@ function altaCompAgregar(){
   var box = document.getElementById('al-comp-lista'), n = box.children.length + 1;
   var row = document.createElement('div');
   row.className = 'al-comp';
-  row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:6px';
+  row.style.cssText = 'display:flex;gap:6px;align-items:flex-start;margin-bottom:6px';
   row.innerHTML = '<span style="width:22px;text-align:right;color:#888;font-weight:700">' + n + '</span>'
-    + '<input class="inv-in al-comp-np" placeholder="No. de parte" style="flex:0 0 34%">'
-    + '<input class="inv-in al-comp-pct" placeholder="% material" inputmode="decimal" style="flex:1" oninput="altaCompTotal()">'
+    + '<div style="flex:0 0 46%;min-width:0"><input class="inv-in al-comp-np" list="al-cat-list" placeholder="No. de parte (código o descripción)" oninput="altaCompDesc(this)" style="margin:0"><div class="al-comp-dsc" style="font-size:11px;color:#62748a;min-height:13px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div></div>'
+    + '<input class="inv-in al-comp-pct" placeholder="% de integración" inputmode="decimal" style="flex:1" oninput="altaCompTotal()">'
     + '<button type="button" class="inv-btn" style="background:#bbb;padding:8px 10px" onclick="this.parentNode.remove();altaCompNumerar()">&#10005;</button>';
   box.appendChild(row);
+}
+// Catalogo de productos (Configuracion -> Catalogo de productos)
+async function alCargarCatalogo(){
+  if (_al.cat) return;
+  try { _al.cat = await (await fetch('/api/altas/catalogo')).json(); } catch (e) { _al.cat = []; }
+  _al.catMap = {};
+  (_al.cat || []).forEach(function(c){ _al.catMap[c[0]] = c[1]; });
+  var dl = document.getElementById('al-cat-list');
+  if (dl) dl.innerHTML = (_al.cat || []).map(function(c){ return '<option value="' + alEsc(c[0]) + '">' + alEsc(c[1]) + '</option>'; }).join('');
+}
+function alDescDe(np){ return ((_al.catMap || {})[String(np || '').trim().toUpperCase()]) || ''; }
+function altaCompDesc(inp){
+  var v = inp.value.trim().toUpperCase(), box = inp.parentNode.querySelector('.al-comp-dsc'), d = alDescDe(v);
+  if (!v) { box.textContent = ''; return; }
+  if (d) { box.textContent = d; box.style.color = '#62748a'; }
+  else { box.textContent = (_al.cat && _al.cat.length) ? 'No está en el catálogo' : ''; box.style.color = '#b23'; }
 }
 function alComps(o){ return Array.isArray(o.componentes) ? o.componentes : (o.componentes ? [{np: '', desc: String(o.componentes)}] : []); }
 function alPct(c){ return c.pct != null && c.pct !== '' ? alEsc(c.pct) + '%' : alEsc(c.desc || ''); }
@@ -6478,8 +6519,8 @@ function alCompHtml(o){
   var L = alComps(o);
   if (!L.length) return '';
   return '<div style="margin-top:10px"><b style="color:#555;font-size:14px">Componentes del material</b>'
-    + '<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:4px"><tr style="background:#e8f5e9"><th style="padding:5px;border:1px solid #ddd;width:30px">#</th><th style="padding:5px;border:1px solid #ddd;text-align:left">No. de parte</th><th style="padding:5px;border:1px solid #ddd;text-align:right">% de material</th></tr>'
-    + L.map(function(c, i){ return '<tr><td style="padding:5px;border:1px solid #ddd;text-align:center">' + (i + 1) + '</td><td style="padding:5px;border:1px solid #ddd;font-weight:700">' + alEsc(c.np) + '</td><td style="padding:5px;border:1px solid #ddd;text-align:right">' + alPct(c) + '</td></tr>'; }).join('')
+    + '<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:4px"><tr style="background:#e8f5e9"><th style="padding:5px;border:1px solid #ddd;width:30px">#</th><th style="padding:5px;border:1px solid #ddd;text-align:left">No. de parte</th><th style="padding:5px;border:1px solid #ddd;text-align:right">% de integración del material</th></tr>'
+    + L.map(function(c, i){ return '<tr><td style="padding:5px;border:1px solid #ddd;text-align:center">' + (i + 1) + '</td><td style="padding:5px;border:1px solid #ddd;font-weight:700">' + alEsc(c.np) + ((c.desc && c.pct != null) || alDescDe(c.np) ? '<div style="font-weight:400;font-size:12px;color:#62748a">' + alEsc(c.pct != null && c.desc ? c.desc : alDescDe(c.np)) + '</div>' : '') + '</td><td style="padding:5px;border:1px solid #ddd;text-align:right">' + alPct(c) + '</td></tr>'; }).join('')
     + '<tr><td colspan="2" style="padding:5px;border:1px solid #ddd;text-align:right;font-weight:700">Total</td><td style="padding:5px;border:1px solid #ddd;text-align:right;font-weight:700">' + alPctTotal(L) + '</td></tr>'
     + '</table></div>';
 }
@@ -6642,8 +6683,8 @@ function altaImprimir(){
     + '<tr><td><b>MARCA / DIVISIÓN DE 3M:</b><br>' + e(o.marca) + '</td><td><b>MODELO:</b><br>' + e(o.modelo) + '</td><td><b>DESCRIPCIÓN:</b><br>' + e(o.descripcion) + '</td><td><b>FRECUENCIA:</b><br>' + e(o.frecuencia) + '</td></tr>'
     + '<tr><td><b>' + e(o.uso) + '</b></td><td><b>CÓDIGO PROVEEDOR:</b><br>' + e(o.codigo_proveedor) + '</td><td><b>COSTO:</b> ' + e(o.costo) + (alOcultaPrecios() ? '' : '<br><b>PRECIO COTIZADO:</b> ' + e(o.precio_cotizado) + '<br><b>PRECIO DE VENTA:</b> ' + e(o.precio_venta)) + '</td><td><b>MÍNIMO:</b> ' + e(o.minimo) + '<br><b>MÁXIMO:</b> ' + e(o.maximo) + '</td></tr>'
     + (function(){ var L = alComps(o).slice(), filas = Math.max(5, L.length); while (L.length < filas) L.push({np: '', desc: ''});
-        return '<tr><td colspan="4" style="padding:4px 5px"><b>COMPONENTES DEL MATERIAL:</b><table style="margin-top:3px"><tr><td class="h" style="width:22px;text-align:center">#</td><td class="h" style="width:32%">NO. DE PARTE</td><td class="h" style="text-align:right">% DE MATERIAL</td></tr>'
-          + L.map(function(c, i){ return '<tr><td style="text-align:center;height:14px">' + (i + 1) + '</td><td><b>' + e(c.np) + '</b></td><td style="text-align:right">' + (c.np || c.pct ? alPct(c) : '') + '</td></tr>'; }).join('')
+        return '<tr><td colspan="4" style="padding:4px 5px"><b>COMPONENTES DEL MATERIAL:</b><table style="margin-top:3px"><tr><td class="h" style="width:22px;text-align:center">#</td><td class="h" style="width:32%">NO. DE PARTE</td><td class="h" style="text-align:right">% DE INTEGRACIÓN DEL MATERIAL</td></tr>'
+          + L.map(function(c, i){ return '<tr><td style="text-align:center;height:14px">' + (i + 1) + '</td><td><b>' + e(c.np) + '</b>' + (c.np ? ' &nbsp;' + e(c.pct != null && c.desc ? c.desc : alDescDe(c.np)) : '') + '</td><td style="text-align:right">' + (c.np || c.pct ? alPct(c) : '') + '</td></tr>'; }).join('')
           + '<tr><td colspan="2" style="text-align:right"><b>TOTAL</b></td><td style="text-align:right"><b>' + alPctTotal(alComps(o)) + '</b></td></tr></table></td></tr>'; })()
     + '<tr><td colspan="4"><b>CLÁUSULAS.</b><br>1. Si el consumo es menor a lo establecido, solo se comprará lo consumido en el año.<br>2. Si el consumo es mayor a lo establecido en el Alta de material, el usuario deberá justificar si se necesita comprar más material.<br>'
     + 'A. Los nuevos productos para Termoformado o Conversión pasan por Dirección, Proyectos, Costos, Compras y Almacén.<br>B. Los nuevos productos para Comercialización pasan por Ventas, Dirección, Compras y Almacén.<br>C. Los subproductos internos solo los firman Costos y Almacén.</td></tr></table>'

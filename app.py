@@ -424,7 +424,8 @@ init_estantes_db()
 @app.route('/api/ajustes', methods=['GET'])
 def get_ajustes():
     rows = sb.select('ajustes', select='clave,valor')
-    return jsonify({r['clave']: r['valor'] for r in rows})
+    # El catalogo de productos de Alta de material es grande: se sirve aparte (/api/altas/catalogo)
+    return jsonify({r['clave']: r['valor'] for r in rows if r['clave'] != 'alta_catalogo'})
 
 EMAIL_RE = re.compile(r'^[^@\s]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$')
 
@@ -438,6 +439,8 @@ def set_ajustes():
     d = request.json or {}
     limpios = {}
     for clave, valor in d.items():
+        if clave == 'alta_catalogo':
+            return jsonify({'ok': False, 'error': 'El catálogo se carga desde Configuración → Catálogo de productos'}), 403
         if clave in ('hxh_metas', 'checador_movil_plantas'):
             return jsonify({'ok': False, 'error': 'Las metas de Hora por Hora se cambian desde su módulo'}), 403
         valor = (valor or '').strip()
@@ -7179,6 +7182,62 @@ def _alta_copiar_campos(o, d, permitidos):
             o[k] = v if k in ALTA_OPC else v.upper()
 
 
+def _alta_catalogo():
+    """Catalogo de productos [[codigo, descripcion], ...] guardado en ajustes (clave alta_catalogo)."""
+    try:
+        rows = sb.select('ajustes', select='valor', clave='eq.alta_catalogo')
+        return json.loads(rows[0]['valor']) if rows and rows[0].get('valor') else []
+    except Exception:
+        return []
+
+
+def _alta_catalogo_dict():
+    return {c[0]: c[1] for c in _alta_catalogo() if c}
+
+
+@app.route('/api/altas/catalogo', methods=['GET'])
+def alta_catalogo_get():
+    return jsonify(_alta_catalogo())
+
+
+@app.route('/api/altas/catalogo', methods=['POST'])
+def alta_catalogo_subir():
+    """Admin sube el Excel del inventario (columnas CODIGO PRODUCTO y DESCRIPCION)."""
+    if not _es_admin(request.form.get('usuario')):
+        return jsonify({'ok': False, 'error': 'Solo administradores'}), 403
+    f = request.files.get('archivo')
+    if not f:
+        return jsonify({'ok': False, 'error': 'Falta el archivo'}), 400
+    import openpyxl
+    try:
+        ws = openpyxl.load_workbook(io.BytesIO(f.read()), read_only=True, data_only=True).active
+    except Exception:
+        return jsonify({'ok': False, 'error': 'No se pudo leer el Excel (.xlsx)'}), 400
+    col_c = col_d = None
+    out, vistos = [], set()
+    for fila in ws.iter_rows(values_only=True):
+        celdas = [' '.join(str(v).split()).upper() if v is not None else '' for v in fila]
+        if col_c is None:
+            for i, v in enumerate(celdas):
+                if v.startswith('CÓDIGO') or v.startswith('CODIGO'):
+                    col_c = i
+                elif v.startswith('DESCRIPCI'):
+                    col_d = i
+            if col_c is not None and col_d is None:
+                col_d = col_c + 1
+            continue
+        cod = celdas[col_c] if col_c < len(celdas) else ''
+        desc = celdas[col_d] if col_d < len(celdas) else ''
+        if cod and cod not in vistos:
+            vistos.add(cod)
+            out.append([cod[:60], desc[:200]])
+    if not out:
+        return jsonify({'ok': False, 'error': 'No encontré la columna "CÓDIGO PRODUCTO" con productos'}), 400
+    sb.insert('ajustes', {'clave': 'alta_catalogo', 'valor': json.dumps(out, ensure_ascii=False, separators=(',', ':'))},
+              upsert=True, on_conflict='clave', return_rows=False)
+    return jsonify({'ok': True, 'total': len(out)})
+
+
 @app.route('/api/altas/firmantes', methods=['GET'])
 def alta_get_firmantes():
     return jsonify({'firmantes': _alta_firmantes(), 'deptos': ALTA_DEPTOS, 'rutas': ALTA_RUTAS,
@@ -7220,7 +7279,11 @@ def alta_crear():
                 return jsonify({'ok': False, 'error': 'Porcentaje inválido en el componente ' + (np_ or '?')}), 400
             if not np_ or pct <= 0 or pct > 100:
                 return jsonify({'ok': False, 'error': 'Cada componente necesita No. de parte y un % entre 0 y 100'}), 400
-            comps.append({'np': np_, 'pct': pct})
+            comps.append({'np': np_, 'desc': '', 'pct': pct})
+    if comps:
+        cat = _alta_catalogo_dict()
+        for c in comps:
+            c['desc'] = cat.get(c['np'], '')
     if comps and abs(sum(c['pct'] for c in comps) - 100) > 0.01:
         return jsonify({'ok': False, 'error': 'Los porcentajes de los componentes deben sumar 100%'}), 400
     o['componentes'] = comps
