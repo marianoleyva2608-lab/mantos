@@ -6454,7 +6454,7 @@ async function altaEnviar(){
     if (typeof showToast === 'function') showToast('✓ Alta ' + r.folio + ' enviada a autorización');
     _al.filtro = 'mias';
     alVista('lista'); await altaCargar();
-  } catch (e) { err.textContent = 'Error de conexión'; }
+  } catch (e) { err.textContent = 'Error: ' + (e.message || 'sin respuesta del servidor') + ' (¿ya se desplegó y se creó la tabla en Supabase?)'; }
   finally { btn.disabled = false; }
 }
 
@@ -6512,7 +6512,7 @@ async function altaFirmar(estado){
     var i = _al.lista.findIndex(function(x){ return x.id === o.id; }); if (i >= 0) _al.lista[i] = r.alta;
     if (typeof showToast === 'function') showToast(estado === 'aprobado' ? '✓ Firmado' : 'Alta rechazada');
     altaVer(o.id);
-  } catch (e) { err.textContent = 'Error de conexión'; }
+  } catch (e) { err.textContent = 'Error: ' + (e.message || 'sin respuesta del servidor') + ' (¿ya se desplegó y se creó la tabla en Supabase?)'; }
 }
 async function altaBorrar(){
   var o = _al.actual;

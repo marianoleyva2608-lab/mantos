@@ -7209,12 +7209,18 @@ def alta_crear():
     o['numero_parte'] = ''
     o['creado'] = datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
     o['fecha'] = d.get('fecha') or datetime.date.today().isoformat()
-    todas = sb.select('altas_producto', select='folio')
-    folio = (max((r['folio'] or 0) for r in todas) if todas else 0) + 1
-    o['folio'] = folio
-    o['id'] = 'ALT' + str(folio).zfill(4)
-    sb.insert('altas_producto', {'id': o['id'], 'folio': folio, 'data': json.dumps(o, ensure_ascii=False)},
-              return_rows=False)
+    try:
+        todas = sb.select('altas_producto', select='folio')
+        folio = (max((r['folio'] or 0) for r in todas) if todas else 0) + 1
+        o['folio'] = folio
+        o['id'] = 'ALT' + str(folio).zfill(4)
+        sb.insert('altas_producto', {'id': o['id'], 'folio': folio, 'data': json.dumps(o, ensure_ascii=False)},
+                  return_rows=False)
+    except Exception as e:
+        msg = str(e)
+        if '404' in msg or 'altas_producto' in msg:
+            msg = 'Falta crear la tabla altas_producto en Supabase (corre schema_altas_producto.sql). Detalle: ' + msg
+        return jsonify({'ok': False, 'error': msg[:400]}), 500
     _alta_avisar(o, _alta_siguiente(o))
     return jsonify({'ok': True, 'id': o['id'], 'folio': _alta_folio(o)})
 
