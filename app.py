@@ -7087,9 +7087,9 @@ ALTA_OPC = {
 # Campos que cada departamento puede llenar/corregir al firmar
 ALTA_CAMPOS_DEPTO = {
     'ventas': ('precio_venta',),
-    'proyectos': ('numero_parte',),
-    'costos': ('costo', 'numero_parte'),
-    'compras': ('codigo_proveedor', 'precio_cotizado', 'costo', 'numero_parte'),
+    'costos': ('costo',),
+    'compras': ('codigo_proveedor', 'precio_cotizado', 'costo'),
+    'almacen': ('numero_parte',),
 }
 
 
@@ -7258,9 +7258,8 @@ def alta_firmar(aid):
             return jsonify({'ok': False, 'error': 'Solo puede firmar ' + asignado + ' (o su alterno)'}), 403
     if estado == 'aprobado':
         _alta_copiar_campos(o, d.get('campos') or {}, ALTA_CAMPOS_DEPTO.get(depto, ()))
-        # El numero de parte lo asigna Proyectos (A), Compras (B) o Costos (C, subproducto)
-        quien_np = {'A': 'proyectos', 'B': 'compras', 'C': 'costos'}.get(o['ruta'], 'compras')
-        if depto == quien_np and not o.get('numero_parte'):
+        # El numero de parte interno lo da de alta Almacen (ultima firma, en todas las rutas)
+        if depto == 'almacen' and not o.get('numero_parte'):
             return jsonify({'ok': False, 'error': 'Asigna el número de parte interno antes de aprobar'}), 400
     firma.update({'estado': estado, 'comentario': comentario,
                   'fecha_iso': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')})
