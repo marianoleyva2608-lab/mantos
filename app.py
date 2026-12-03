@@ -7113,6 +7113,8 @@ def _alta_siguiente(o):
     if o.get('estado') in ('Aprobada', 'Rechazada'):
         return None
     for k in ALTA_RUTAS[o.get('ruta') or 'A']:
+        if k in (o.get('omitidos') or []):
+            continue
         f = (o.get('firmas') or {}).get(k)
         if not (isinstance(f, dict) and f.get('estado') == 'aprobado'):
             return k
@@ -7221,6 +7223,10 @@ def alta_crear():
     o['solicitante'] = (d.get('solicitante') or '').strip()
     o['solicitante_email'] = quien
     o['ruta'] = _alta_ruta(o['planta'], o.get('uso'))
+    # Si la solicita Almacen, Direccion o Gabriela Herrera (Direccion en paralelo), no pasa por Ventas
+    f = _alta_firmantes()
+    if quien in [f.get(k) for k in ('almacen', 'direccion', 'direccion2') if f.get(k)]:
+        o['omitidos'] = ['ventas']
     o['estado'] = 'En proceso'
     o['firmas'] = {}
     o['numero_parte'] = ''
