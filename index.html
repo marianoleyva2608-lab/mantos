@@ -6436,10 +6436,10 @@ function altaNueva(){
 function alRadio(k){ var r = document.querySelector('input[name="al-' + k + '"]:checked'); return r ? r.value : ''; }
 function altaOpcCambio(){
   document.getElementById('al-empaque_otro').style.display = alRadio('empaque') === 'Otro' ? '' : 'none';
-  var p = alRadio('planta'), info = document.getElementById('al-ruta-info');
-  if (!p) { info.textContent = ''; return; }
-  var ruta = p === 'Comercialización' ? 'B' : 'A';
-  info.innerHTML = 'Ruta ' + ruta + ': ' + (_al.rutas[ruta] || []).map(alNombreDepto).join(' &rarr; ');
+  var p = alRadio('planta'), sub = alRadio('uso') === 'Subproducto interno', info = document.getElementById('al-ruta-info');
+  if (!p && !sub) { info.textContent = ''; return; }
+  var ruta = sub ? 'C' : (p === 'Comercialización' ? 'B' : 'A');
+  info.innerHTML = (sub ? 'Subproducto interno — firman: ' : 'Ruta ' + ruta + ': ') + (_al.rutas[ruta] || []).map(alNombreDepto).join(' &rarr; ');
 }
 async function altaEnviar(){
   var err = document.getElementById('al-err');
@@ -6488,6 +6488,7 @@ function altaVer(id){
   if (alPuedeFirmar(o)) {
     var dep = o.siguiente, campos = (AL_CAMPOS[dep] || []).slice();
     if (dep === 'compras' && o.ruta === 'B') campos.unshift(['numero_parte', 'Número de parte interno *']);
+    if (dep === 'costos' && o.ruta === 'C') campos.unshift(['numero_parte', 'Número de parte interno *']);
     h += '<div class="al-card" style="border:2px solid #F9A825"><div class="al-sec">Tu firma como ' + alEsc(alNombreDepto(dep)) + '</div>'
       + campos.map(function(c){ return '<span class="inv-lbl">' + c[1] + '</span><input class="inv-in al-campo" data-k="' + c[0] + '" value="' + alEsc(o[c[0]] || '') + '" style="margin-bottom:8px">'; }).join('')
       + '<span class="inv-lbl">Comentario (obligatorio si rechazas)</span><textarea class="inv-in" id="al-fc-comentario" rows="2"></textarea>'
@@ -6556,7 +6557,7 @@ function altaImprimir(){
   var o = _al.actual, e = alEsc;
   var chk = function(campo, v){ return '<div class="op"><span class="bx">' + (o[campo] === v ? '&#10004;' : '') + '</span>' + e(v) + (v === 'Otro' && o.empaque === 'Otro' ? ': ' + e(o.empaque_otro) : '') + '</div>'; };
   var col = function(campo){ return AL_OPC[campo].map(function(v){ return chk(campo, v); }).join(''); };
-  var rutaDe = function(k){ return (_al.rutas.B || []).indexOf(k) >= 0 ? 'A / B' : 'A'; };
+  var rutaDe = function(k){ return ['A', 'B', 'C'].filter(function(r){ return (_al.rutas[r] || []).indexOf(k) >= 0; }).join(' / '); };
   var firmas = _al.deptos.map(function(d, i){
     var f = (o.firmas || {})[d[0]] || {}, aplica = (_al.rutas[o.ruta] || []).indexOf(d[0]) >= 0;
     var sello = !aplica ? '<div class="na">No requerida</div>' : f.estado ? '<div style="color:' + (f.estado === 'aprobado' ? '#1b5e20' : '#b71c1c') + '">' + (f.estado === 'aprobado' ? 'APROBADO' : 'RECHAZADO') + '<br><small>' + e(f.serie || '') + '</small></div>' : '';
@@ -6576,7 +6577,7 @@ function altaImprimir(){
     + '<tr><td><b>MARCA / DIVISIÓN DE 3M:</b><br>' + e(o.marca) + '</td><td><b>MODELO:</b><br>' + e(o.modelo) + '</td><td><b>DESCRIPCIÓN:</b><br>' + e(o.descripcion) + '</td><td><b>FRECUENCIA:</b><br>' + e(o.frecuencia) + '</td></tr>'
     + '<tr><td><b>' + e(o.uso) + '</b></td><td><b>CÓDIGO PROVEEDOR:</b><br>' + e(o.codigo_proveedor) + '</td><td><b>COSTO:</b> ' + e(o.costo) + '<br><b>PRECIO COTIZADO:</b> ' + e(o.precio_cotizado) + '<br><b>PRECIO DE VENTA:</b> ' + e(o.precio_venta) + '</td><td><b>MÍNIMO:</b> ' + e(o.minimo) + '<br><b>MÁXIMO:</b> ' + e(o.maximo) + '</td></tr>'
     + '<tr><td colspan="4"><b>CLÁUSULAS.</b><br>1. Si el consumo es menor a lo establecido, solo se comprará lo consumido en el año.<br>2. Si el consumo es mayor a lo establecido en el Alta de material, el usuario deberá justificar si se necesita comprar más material.<br>'
-    + 'A. Los nuevos productos para Termoformado o Conversión pasan por todos los departamentos para su autorización.<br>B. Los nuevos productos para Comercialización pasan por Ventas, Dirección, Compras y Almacén.</td></tr></table>'
+    + 'A. Los nuevos productos para Termoformado o Conversión pasan por todos los departamentos para su autorización.<br>B. Los nuevos productos para Comercialización pasan por Ventas, Dirección, Compras y Almacén.<br>C. Los subproductos internos solo los firman Costos y Almacén.</td></tr></table>'
     + '<table style="margin-top:6px;table-layout:fixed"><tr>' + firmas + '</tr></table>'
     + '<div style="margin-top:4px;font-size:9px">Solicitó: ' + e(o.solicitante) + ' · Estado: ' + e(o.estado) + '</div>'
     + '<script>window.onload=function(){window.print();}<\/script></body></html>';
