@@ -6340,7 +6340,7 @@ var AL_OPC = {
 };
 var AL_CAMPOS = {
   ventas: [['precio_venta', 'Precio de venta']],
-  proyectos: [['numero_parte', 'Número de parte interno *']],
+  almacen: [['numero_parte', 'Número de parte interno *']],
   costos: [['costo', 'Costo del producto']],
   compras: [['codigo_proveedor', 'Código del proveedor (3M: SKU 11 dígitos)'], ['precio_cotizado', 'Precio cotizado'], ['costo', 'Costo del producto']]
 };
@@ -6493,8 +6493,6 @@ function altaVer(id){
   }).join('') + '</div>';
   if (alPuedeFirmar(o)) {
     var dep = o.siguiente, campos = (AL_CAMPOS[dep] || []).slice();
-    if (dep === 'compras' && o.ruta === 'B') campos.unshift(['numero_parte', 'Número de parte interno *']);
-    if (dep === 'costos' && o.ruta === 'C') campos.unshift(['numero_parte', 'Número de parte interno *']);
     h += '<div class="al-card" style="border:2px solid #F9A825"><div class="al-sec">Tu firma como ' + alEsc(alNombreDepto(dep)) + '</div>'
       + campos.map(function(c){ return '<span class="inv-lbl">' + c[1] + '</span><input class="inv-in al-campo" data-k="' + c[0] + '" value="' + alEsc(o[c[0]] || '') + '" style="margin-bottom:8px">'; }).join('')
       + '<span class="inv-lbl">Comentario (obligatorio si rechazas)</span><textarea class="inv-in" id="al-fc-comentario" rows="2"></textarea>'
