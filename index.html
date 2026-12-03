@@ -4348,6 +4348,13 @@ function getReqItems(){
   return items;
 }
 
+function reqSpin(on,msg){
+  var o=document.getElementById('overlay'),t=document.getElementById('sptxt');
+  if(!o) return;
+  if(on){ if(t) t.textContent=msg||'Firmando y enviando correo...'; o.classList.add('show'); }
+  else o.classList.remove('show');
+}
+
 async function guardarReq(){
   var tipoEl=document.querySelector('input[name="req-tipo"]:checked');
   var _ajustesG=await _getAjustes();
@@ -4407,6 +4414,7 @@ async function guardarReq(){
     var _sup=document.getElementById('req-select-supervisor'); if(_sup) _sup.focus();
     return;
   }
+  reqSpin(true, (data.firmas&&data.firmas.realizo)?'Firmando y enviando correo...':'Guardando...');
   try{
     var res=await fetch('/api/requisiciones',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
     var j=await res.json();
@@ -4419,6 +4427,7 @@ async function guardarReq(){
       },900);
     } else { if(typeof showToast==='function') showToast('Error: '+(j.error||'?')); }
   } catch(e){ if(typeof showToast==='function') showToast('Error de conexión'); }
+  finally{ reqSpin(false); }
 }
 
 // ── RESPUESTA A SOLUCION DE PROBLEMAS ──────────────────────────────
@@ -4745,7 +4754,9 @@ function verReqFirmar(btn){
       var ts=new Date().toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'});
       var cert='PKI-'+Math.random().toString(36).substr(2,9).toUpperCase()+'-'+Date.now().toString(36).toUpperCase();
       var sigData={nombre:res.nombre,email:res.email,fecha:ts,serie:cert};
+      reqSpin(true,'Firmando y enviando correo...');
       fetch('/api/requisicion/'+reqId+'/firmar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,firma:sigData,estado:estado,comentario:comentario,mayor_10000:(key==='aprobo'?reqMontoSel():'')})})
+        .finally(function(){reqSpin(false);})
         .then(function(r2){return r2.json();}).then(function(saved){
           if(!saved.ok){
             if(typeof showToast==='function')showToast('❌ '+(saved.error||'Error al guardar'));
@@ -4792,7 +4803,9 @@ function verReqFirmarSesion(btn){
   var ts=new Date().toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'});
   var cert='PKI-'+Math.random().toString(36).substr(2,9).toUpperCase()+'-'+Date.now().toString(36).toUpperCase();
   var sigData={nombre:currentUser.nombre,email:currentUser.email,fecha:ts,serie:cert};
-  fetch('/api/requisicion/'+reqId+'/firmar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,firma:sigData,estado:estado,comentario:comentario,mayor_10000:(key==='aprobo'?reqMontoSel():'')})})
+  reqSpin(true,'Firmando y enviando correo...');
+      fetch('/api/requisicion/'+reqId+'/firmar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,firma:sigData,estado:estado,comentario:comentario,mayor_10000:(key==='aprobo'?reqMontoSel():'')})})
+        .finally(function(){reqSpin(false);})
     .then(function(r2){return r2.json();}).then(function(saved){
       if(!saved.ok){
         if(typeof showToast==='function')showToast('❌ '+(saved.error||'Error al guardar'));
