@@ -7159,9 +7159,12 @@ def _alta_avisar_solicitante(o, texto):
 
 
 def _alta_copiar_campos(o, d, permitidos):
+    """Copia los campos permitidos. El texto libre se guarda en MAYUSCULAS;
+    las opciones fijas (planta, tipo, empaque, uso) se dejan tal cual para validarlas."""
     for k in permitidos:
         if k in d:
-            o[k] = str(d.get(k) or '').strip()[:500]
+            v = str(d.get(k) or '').strip()[:500]
+            o[k] = v if k in ALTA_OPC else v.upper()
 
 
 @app.route('/api/altas/firmantes', methods=['GET'])
