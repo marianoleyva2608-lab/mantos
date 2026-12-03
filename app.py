@@ -7064,7 +7064,7 @@ def zebra_resultado(tid):
 #  ALTA DE NUEVOS MATERIALES (formato Anexo 1)
 #  Tabla altas_producto (schema_altas_producto.sql).
 #  Ruta A (Termoformado / Conversion): Ventas -> Direccion -> Proyectos -> Costos -> Compras -> Almacen
-#  Ruta B (Comercializacion):          Ventas -> Compras -> Almacen
+#  Ruta B (Comercializacion):          Ventas -> Direccion -> Compras -> Almacen
 #  El firmante de cada departamento se fija en Ajustes (email_alta_<depto>), con alterno.
 # ============================================================
 ALTA_DEPTOS = [
@@ -7074,7 +7074,7 @@ ALTA_DEPTOS = [
 ALTA_NOMBRE = dict(ALTA_DEPTOS)
 ALTA_RUTAS = {
     'A': ['ventas', 'direccion', 'proyectos', 'costos', 'compras', 'almacen'],
-    'B': ['ventas', 'compras', 'almacen'],
+    'B': ['ventas', 'direccion', 'compras', 'almacen'],
 }
 ALTA_OPC = {
     'planta': ('Comercialización', 'Termoformado', 'Conversión'),

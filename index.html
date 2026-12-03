@@ -6307,8 +6307,7 @@ function invBorrarArt(){
       </div>
       <div class="al-card" style="font-size:12px;color:#555;line-height:1.5">
         <b>Cláusulas.</b><br>1. Si el consumo es menor a lo establecido, solo se comprará lo consumido en el año.<br>
-        2. Si el consumo es mayor a lo establecido en el Alta de material, el usuario deberá justificar si se necesita comprar más material.<br>
-        3. Los materiales de comercialización no necesitan la aprobación de Dirección.
+        2. Si el consumo es mayor a lo establecido en el Alta de material, el usuario deberá justificar si se necesita comprar más material.
       </div>
       <div id="al-err" style="color:#b23;text-align:center;min-height:18px;margin-bottom:6px"></div>
       <button class="inv-btn" id="al-enviar" style="background:#1F5C2E;width:100%;padding:14px;font-size:16px" onclick="altaEnviar()">&#9997;&#65039; Firmar y enviar a autorización</button>
@@ -6546,8 +6545,8 @@ function altaImprimir(){
     + '<tr><td>' + col('planta') + '</td><td>' + col('tipo_alta') + '</td><td>' + col('tipo_material') + '</td><td>' + col('empaque') + '</td></tr>'
     + '<tr><td><b>MARCA / DIVISIÓN DE 3M:</b><br>' + e(o.marca) + '</td><td><b>MODELO:</b><br>' + e(o.modelo) + '</td><td><b>DESCRIPCIÓN:</b><br>' + e(o.descripcion) + '</td><td><b>FRECUENCIA:</b><br>' + e(o.frecuencia) + '</td></tr>'
     + '<tr><td><b>' + e(o.uso) + '</b></td><td><b>CÓDIGO PROVEEDOR:</b><br>' + e(o.codigo_proveedor) + '</td><td><b>COSTO:</b> ' + e(o.costo) + '<br><b>PRECIO COTIZADO:</b> ' + e(o.precio_cotizado) + '<br><b>PRECIO DE VENTA:</b> ' + e(o.precio_venta) + '</td><td><b>MÍNIMO:</b> ' + e(o.minimo) + '<br><b>MÁXIMO:</b> ' + e(o.maximo) + '</td></tr>'
-    + '<tr><td colspan="4"><b>CLÁUSULAS.</b><br>1. Si el consumo es menor a lo establecido, solo se comprará lo consumido en el año.<br>2. Si el consumo es mayor a lo establecido en el Alta de material, el usuario deberá justificar si se necesita comprar más material.<br>3. Los materiales de comercialización no necesitan la aprobación de la Dirección.<br>'
-    + 'A. Los nuevos productos para Termoformado o Conversión pasan por todos los departamentos para su autorización.<br>B. Los nuevos productos para Comercialización pasan por Ventas, Compras y Almacén.</td></tr></table>'
+    + '<tr><td colspan="4"><b>CLÁUSULAS.</b><br>1. Si el consumo es menor a lo establecido, solo se comprará lo consumido en el año.<br>2. Si el consumo es mayor a lo establecido en el Alta de material, el usuario deberá justificar si se necesita comprar más material.<br>'
+    + 'A. Los nuevos productos para Termoformado o Conversión pasan por todos los departamentos para su autorización.<br>B. Los nuevos productos para Comercialización pasan por Ventas, Dirección, Compras y Almacén.</td></tr></table>'
     + '<table style="margin-top:6px;table-layout:fixed"><tr>' + firmas + '</tr></table>'
     + '<div style="margin-top:4px;font-size:9px">Solicitó: ' + e(o.solicitante) + ' · Estado: ' + e(o.estado) + '</div>'
     + '<script>window.onload=function(){window.print();}<\/script></body></html>';
