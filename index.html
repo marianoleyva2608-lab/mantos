@@ -5338,8 +5338,8 @@ async function verReq(id){
       } else {
         var emailAsignado=(key==='realizo'?o.solicitante_email:(key==='reviso'?o.email_revisor:(key==='aprobo'?o.email_aprobador:o.email_presidenta)))||'';
         var yaEsElMismo=(currentUser && currentUser.email && emailAsignado && currentUser.email.toLowerCase()===emailAsignado.toLowerCase()) || (key!=='realizo' && esAlternoDe(emailAsignado));
-        // Requisicion: Compras primero cotiza; ya con la cotizacion indica si pasa de $10,000 y aprueba
-        var _sinCot=(key==='aprobo' && o.tipo_doc!=='cotizacion' && !(o.cotizaciones||[]).length);
+        // Requisicion: la cotizacion es opcional; Compras indica si pasa de $10,000 y aprueba
+        var _sinCot=false;
         var _btnAprDis='<button disabled style="flex:1;padding:8px 10px;background:#e0e0e0;color:#888;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:not-allowed">&#128274; Aprobar (primero cotiza)</button>';
         var _notaCot=_sinCot?'<div style="font-size:12px;color:#e65100;background:#fff3e0;border-radius:6px;padding:6px 8px;margin-bottom:6px">&#9888;&#65039; Primero registra la cotización (sección Cotizaciones, abajo). Con las cantidades indicas si es mayor a $10,000 y apruebas.</div>':'';
         h+='<div id="ver-sig-block-'+key+'" style="border:1.5px dashed #bdbdbd;border-radius:8px;padding:10px;margin-bottom:8px">'

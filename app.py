@@ -2815,9 +2815,7 @@ def firmar_requisicion(rid):
         if not (o.get('cotizaciones') or []):
             return jsonify({'ok': False, 'error': 'Primero registra al menos una cotización'}), 400
     elif key == 'aprobo' and estado == 'aprobado':
-        # Primero se cotiza: con la cotizacion ya se sabe si pasa de $10,000
-        if not (o.get('cotizaciones') or []):
-            return jsonify({'ok': False, 'error': 'Primero registra la cotización de la requisición'}), 400
+        # La cotizacion es opcional en requisiciones: Compras puede aprobar sin registrarla
         # Compras decide si la requisicion pasa de $10,000 (de eso depende si firma Direccion)
         monto = d.get('mayor_10000')
         if monto not in ('Sí', 'No'):
@@ -2871,7 +2869,7 @@ def firmar_requisicion(rid):
         avisar(o.get('solicitante_email'), 'Fue RECHAZADA por ' + etapa_labels.get(key, key))
         return jsonify({'ok': True})
     if key == 'reviso':
-        avisar(o.get('email_aprobador'), 'Ya fue revisada: cotízala, indica si es mayor a $10,000 y apruébala (Compras)')
+        avisar(o.get('email_aprobador'), 'Ya fue revisada: indica si es mayor a $10,000 y apruébala (Compras)')
         avisar(o.get('solicitante_email'), 'Fue aprobada por tu supervisor. Falta: Compras')
     elif key == 'aprobo' and sin_direccion and es_cotizacion:
         avisar(o.get('solicitante_email'), 'Compras ya atendió tu solicitud de cotización. Revisa las cotizaciones en el sistema; si procede, conviértela en requisición de compra')
