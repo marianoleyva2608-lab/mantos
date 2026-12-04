@@ -87,7 +87,8 @@
     <span style="flex:1"></span>
     <button class="btn chico sec" onclick="guardar()">&#128190; Guardar horarios individuales</button>
     <label class="btn chico sec" style="cursor:pointer;" title="Excel de personas exportado del checador (Person Information Template)">&#11014; Importar personas<input type="file" accept=".xlsx" style="display:none" onchange="importarPersonas(this)"></label>
-    <label class="btn chico sec" style="cursor:pointer;" title="Excel de fotos exportado del checador (Person Profile Picture)">&#128247; Importar fotos<input type="file" accept=".xlsx" style="display:none" onchange="importarFotos(this)"></label>
+    <select id="foto-planta" title="Planta del Excel de fotos" style="padding:6px;border-radius:8px;border:1px solid #cfd6d1"><option value="">Planta de las fotos…</option><option>Matriz</option><option>Conversión</option></select>
+    <label class="btn chico sec" style="cursor:pointer;" title="Excel de fotos exportado del checador (Person Profile Picture). Elige antes la planta.">&#128247; Importar fotos<input type="file" accept=".xlsx" style="display:none" onchange="importarFotos(this)"></label>
     <a class="btn chico sec" href="/asistencia">Ver asistencia</a>
     <span class="meta" id="meta" style="margin:0;"></span>
   </div>
@@ -172,7 +173,7 @@ function fila(e){
   return `<tr data-no="${esc(e.empleado_no)}" data-nombre="${esc(e.nombre||'')}" class="${tid?'con-turno':''}">
     <td><input type="checkbox" class="f-sel" onchange="contar()"></td>
     <td>${esc(e.empleado_no)}</td>
-    <td><div style="display:flex;align-items:center;gap:8px;min-width:200px">${fotos[e.empleado_no]?`<img class="foto" loading="lazy" src="/api/empleados/${encodeURIComponent(e.empleado_no)}/foto?v=${fotos[e.empleado_no]}" alt="">`:'<span class="foto"></span>'}<span>${esc(e.nombre||'')}</span></div></td>
+    <td><div style="display:flex;align-items:center;gap:8px;min-width:200px">${(k=>k?`<img class="foto" loading="lazy" src="/api/empleados/${encodeURIComponent(k)}/foto?v=${fotos[k]}" alt="">`:'<span class="foto"></span>')(fotoClave(e))}<span>${esc(e.nombre||'')}</span></div></td>
     <td>${esc(e.planta||'')}${e.movil?vincHtml(e):''}</td>
     <td>${sel}</td>
     <td class="indiv"><input type="time" class="f-ent" value="${esc(e.hora_entrada||'')}"></td>
@@ -264,10 +265,13 @@ async function guardar(){
   }catch(e){ aviso('msg','err','Error: '+e); }
 }
 
+function fotoClave(e){ const k=String(e.planta||'Matriz').split(' + ')[0]+'|'+e.empleado_no; return fotos[k]?k:(fotos[e.empleado_no]?e.empleado_no:null); }
 async function importarFotos(input){
   const file=input.files[0]; if(!file)return;
+  const pl=document.getElementById('foto-planta').value;
+  if(!pl){ aviso('msg','err','Elige primero la planta (Matriz o Conversión) del archivo de fotos.'); input.value=''; return; }
   aviso('msg','info','Subiendo fotos de '+file.name+'…');
-  const fd=new FormData(); fd.append('archivo',file);
+  const fd=new FormData(); fd.append('archivo',file); fd.append('planta',pl);
   try{
     const r=await fetch('/api/empleados/fotos',{method:'POST',body:fd});
     const d=await r.json();
