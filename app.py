@@ -5047,18 +5047,25 @@ def empleados_fotos_import():
         return jsonify({'error': f'No se pudo leer el archivo: {e}'}), 400
     if not fotos:
         return jsonify({'error': 'No encontré fotos. Usa el Excel "Person Profile Picture" del checador.'}), 400
+    # Cada planta numera a su gente por separado (el 16 de Conversion no es el
+    # 16 de Matriz), asi que la foto se guarda como '<planta>|<no>'.
+    planta = (request.form.get('planta') or '').strip()
+    if planta not in ('Matriz', 'Conversión'):
+        return jsonify({'error': 'Elige la planta (Matriz o Conversión) del archivo de fotos.'}), 400
     _asegurar_bucket()
     mapa = _fotos_mapa()
     version = datetime.datetime.now().strftime('%Y%m%d%H%M%S')
     ok = 0
     for emp, img, ext in fotos:
-        seguro = re.sub(r'[^A-Za-z0-9_-]', '_', emp)
+        clave = planta + '|' + emp
+        seguro = re.sub(r'[^A-Za-z0-9_-]', '_', clave)
         h = _storage_headers('image/png' if ext == '.png' else 'image/jpeg')
         h['x-upsert'] = 'true'
         r = requests.post(f'{SB_URL}/storage/v1/object/{ADJ_BUCKET}/fotos/{seguro}.img',
                           headers=h, data=img, timeout=60)
         if r.status_code in (200, 201):
-            mapa[emp] = version
+            mapa[clave] = version
+            mapa.pop(emp, None)  # la foto vieja sin planta podia ser de otra persona
             ok += 1
         else:
             print(f'[fotos] {emp}: {r.status_code} {r.text[:200]}')
