@@ -1449,7 +1449,8 @@ function showEditUserForm(user){
   const supSel = document.getElementById('eu-supervisor');
   if (supSel) {
     supSel.innerHTML = '<option value="">Sin supervisor asignado</option>' +
-      _usersCache.filter(u => String(u.id) !== String(user.id)).map(u =>
+      _usersCache.filter(u => String(u.id) !== String(user.id) &&
+        (u.cargo === 'Supervisor' || u.cargo === 'Dirección/Presidencia' || u.email === user.supervisor_email)).map(u =>
         '<option value="' + u.email.replace(/"/g,'&quot;') + '">' + u.nombre + ' (' + u.email + ')</option>'
       ).join('');
     supSel.value = user.supervisor_email || '';
@@ -4243,7 +4244,14 @@ async function initReqForm(){
     function _nombreDe(email){ return email ? (_nombrePorEmail[email.toLowerCase()]||'') : ''; }
     var _supSel=document.getElementById('req-select-supervisor');
     if(_supSel){
-      _supSel.innerHTML='<option value="">Selecciona...</option>'+_usuariosReq.map(function(u){
+      // Solo Supervisores y Dirección pueden revisar (se conserva el asignado aunque tenga otro cargo)
+      var _yo=((currentUser&&currentUser.email)||'').toLowerCase();
+      if(_emailRevisor.toLowerCase()===_yo) _emailRevisor='';
+      var _revisores=_usuariosReq.filter(function(u){
+        if((u.email||'').toLowerCase()===_yo) return false; // nadie se revisa a sí mismo
+        return u.cargo==='Supervisor' || u.cargo==='Dirección/Presidencia' || (_emailRevisor && (u.email||'').toLowerCase()===_emailRevisor.toLowerCase());
+      });
+      _supSel.innerHTML='<option value="">Selecciona...</option>'+_revisores.map(function(u){
         return '<option value="'+u.email.replace(/"/g,'&quot;')+'">'+u.nombre+' ('+u.email+')</option>';
       }).join('');
       _supSel.value=_emailRevisor||'';
@@ -4290,6 +4298,11 @@ async function initReqForm(){
   reqAplicarPrefill();
 }
 
+function _reqRevisorEsSolicitante(email){
+  // El solicitante nunca puede revisar su propia requisición: no hay auto-firma
+  return false;
+}
+
 function reqFirmarSesion(btn){
   if(!currentUser){if(typeof showToast==='function')showToast('Tu sesión expiró, vuelve a iniciar sesión');return;}
   var _itemsOk=getReqItems().filter(function(i){return (i.cantidad&&Number(i.cantidad)>0)&&i.descripcion;});
@@ -4299,7 +4312,7 @@ function reqFirmarSesion(btn){
   var ts=new Date().toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'});
   var cert='PKI-'+Math.random().toString(36).substr(2,9).toUpperCase()+'-'+Date.now().toString(36).toUpperCase();
   _reqSigs.realizo={nombre:currentUser.nombre,email:currentUser.email,fecha:ts,serie:cert,estado:'aprobado',comentario:''};
-  if(currentUser.cargo==='Supervisor'){
+  if(_reqRevisorEsSolicitante(currentUser.email)){
     var cert2='PKI-'+Math.random().toString(36).substr(2,9).toUpperCase()+'-'+Date.now().toString(36).toUpperCase();
     _reqSigs['reviso']={nombre:currentUser.nombre,email:currentUser.email,fecha:ts,serie:cert2,estado:'aprobado',comentario:'Firma automática: el solicitante es su propio supervisor'};
   }
@@ -4342,7 +4355,7 @@ function reqFirmarBtn(btn){
         var cert='PKI-'+Math.random().toString(36).substr(2,9).toUpperCase()+'-'+Date.now().toString(36).toUpperCase();
         var rechazado=estado==='rechazado';
         _reqSigs[key]={nombre:res.nombre,email:res.email,fecha:ts,serie:cert,estado:estado,comentario:comentario};
-        if(key==='realizo' && !rechazado && currentUser && currentUser.cargo==='Supervisor'){
+        if(key==='realizo' && !rechazado && _reqRevisorEsSolicitante(res.email)){
           var cert2='PKI-'+Math.random().toString(36).substr(2,9).toUpperCase()+'-'+Date.now().toString(36).toUpperCase();
           _reqSigs['reviso']={nombre:res.nombre,email:res.email,fecha:ts,serie:cert2,estado:'aprobado',comentario:'Firma automática: el solicitante es su propio supervisor'};
         }

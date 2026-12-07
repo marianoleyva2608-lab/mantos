@@ -1633,6 +1633,16 @@ def save_requisicion():
                 d['email_revisor'] = (aj[0].get('valor') or '').strip() if aj else ''
             if not d.get('email_revisor') and cargo != 'Dirección/Presidencia':
                 return jsonify({'ok': False, 'error': 'Elige quién va a revisar la requisición (supervisor)'}), 400
+        # El solicitante no puede ser su propio revisor
+        if (d.get('tipo_doc') != 'cotizacion' and (d.get('email_revisor') or '').strip()
+                and (d.get('email_revisor') or '').strip().lower() == (d.get('solicitante_email') or '').strip().lower()):
+            return jsonify({'ok': False, 'error': 'No puedes revisar tu propia requisición; elige a otra persona'}), 400
+        # En una requisicion nueva, "Revisó" solo puede venir firmado por el revisor asignado
+        _f = d.get('firmas') if isinstance(d.get('firmas'), dict) else {}
+        _rev = _f.get('reviso')
+        if (d.get('tipo_doc') != 'cotizacion' and isinstance(_rev, dict) and not _rev.get('no_requerida')
+                and (_rev.get('email') or '').strip().lower() != (d.get('email_revisor') or '').strip().lower()):
+            _f['reviso'] = None
         todas = sb.select('requisiciones', select='folio')
         max_folio = max((r['folio'] or 0) for r in todas) if todas else 0
         folio = max_folio + 1
