@@ -392,3 +392,22 @@ def registrar_productos(app, sb):
         return send_file(buf, as_attachment=True,
                          download_name='Catalogo_Productos_' + datetime.date.today().isoformat() + '.xlsx',
                          mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+    # Cualquier falla del modulo regresa JSON con la causa (no la pagina 500 generica)
+    import functools, traceback
+
+    def _seguro(fn):
+        @functools.wraps(fn)
+        def envuelta(*a, **k):
+            try:
+                return fn(*a, **k)
+            except _rq.HTTPError as e:
+                return jsonify({'ok': False, 'error': _error_supabase(e)}), 500
+            except Exception as e:
+                traceback.print_exc()
+                return jsonify({'ok': False, 'error': '%s: %s' % (type(e).__name__, str(e)[:300])}), 500
+        return envuelta
+
+    for nombre in list(app.view_functions):
+        if nombre.startswith('prod_'):
+            app.view_functions[nombre] = _seguro(app.view_functions[nombre])
