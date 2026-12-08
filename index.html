@@ -2914,12 +2914,22 @@ authInit();
       <div>
         <label style="font-size:11px;font-weight:700;color:#555;text-transform:uppercase;display:block;margin-bottom:3px">Departamento</label>
         <select id="req-departamento" onchange="reqDeptoChange(this)" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;font-size:14px;box-sizing:border-box;background:#fff">
-          <option value="Mantenimiento">Mantenimiento</option>
-          <option value="Calidad">Calidad</option>
-          <option value="Ingeniería">Ingeniería</option>
-          <option value="Compras">Compras</option>
+          <option value="">— Selecciona departamento —</option>
           <option value="Almacén">Almacén</option>
+          <option value="Calidad">Calidad</option>
+          <option value="Compras">Compras</option>
+          <option value="Contabilidad">Contabilidad</option>
+          <option value="Costos">Costos</option>
+          <option value="Dirección">Dirección</option>
+          <option value="Ingeniería">Ingeniería</option>
+          <option value="Logística">Logística</option>
+          <option value="Mantenimiento">Mantenimiento</option>
+          <option value="Producción">Producción</option>
+          <option value="Proyectos">Proyectos</option>
           <option value="Recursos Humanos">Recursos Humanos</option>
+          <option value="Seguridad e Higiene">Seguridad e Higiene</option>
+          <option value="Sistemas">Sistemas</option>
+          <option value="Ventas">Ventas</option>
           <option value="otro">+ Otro departamento...</option>
         </select>
         <input id="req-departamento-otro" type="text" placeholder="Escribe el departamento..." style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;font-size:14px;box-sizing:border-box;margin-top:6px;display:none">
@@ -4203,7 +4213,7 @@ async function initReqForm(){
   var solEl=document.getElementById('req-solicitante');
   if(solEl) solEl.value=(window.currentUser&&window.currentUser.nombre)||'';
   var depEl=document.getElementById('req-departamento');
-  if(depEl) reqSetDepto(reqDeptoDeCorreo((window.currentUser&&window.currentUser.email)||'')||'Mantenimiento');
+  if(depEl){ var _dc=reqDeptoDeCorreo((window.currentUser&&window.currentUser.email)||''); if(_dc) reqSetDepto(_dc); else depEl.value=''; }
   var depOtro=document.getElementById('req-departamento-otro');
   if(depOtro) depOtro.style.display='none';
   var norm=document.querySelector('input[name="req-tipo"][value="Normal"]');
@@ -4432,6 +4442,10 @@ async function guardarReq(){
   };
   if(!data.fecha||!data.solicitante){
     if(typeof showToast==='function') showToast('Completa fecha y solicitante');
+    return;
+  }
+  if(!data.departamento){
+    if(typeof showToast==='function') showToast('⚠️ Selecciona el departamento');
     return;
   }
   var itemsValidos=data.items.filter(function(i){return (i.cantidad&&Number(i.cantidad)>0)&&i.descripcion;});
