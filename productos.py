@@ -5,7 +5,29 @@ import openpyxl
 from flask import request, jsonify, send_file
 
 
+def _error_supabase(e):
+    """Convierte un error de Supabase en un mensaje entendible."""
+    txt = ''
+    try:
+        txt = e.response.text or ''
+    except Exception:
+        txt = str(e)
+    if 'productos' in txt and ('does not exist' in txt or 'PGRST205' in txt or 'schema cache' in txt):
+        return ('Falta la tabla "productos" en Supabase: ejecuta schema_productos.sql en el SQL Editor '
+                "(si ya lo ejecutaste, corre también: NOTIFY pgrst, 'reload schema';)")
+    return 'Error de base de datos: ' + txt[:300]
+
+
 def registrar_productos(app, sb):
+    import requests as _rq
+
+    @app.errorhandler(_rq.HTTPError)
+    def _prod_http_error(e):
+        # Solo da formato JSON a los errores del módulo; el resto sigue igual que antes
+        if request.path.startswith('/api/productos'):
+            return jsonify({'ok': False, 'error': _error_supabase(e)}), 500
+        raise e
+
     # Tabla productos (schema_productos.sql). Editar: permiso "productos" o admin.
     # Las fotos se sirven aparte para que la lista cargue rapido.
     PROD_COLS_LISTA = 'id,numero_parte,descripcion,cantidad,costo,referencia,extras,notas,tiene_foto,creado_por,creado,actualizado'

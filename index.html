@@ -9607,7 +9607,7 @@ function prodAbrir(){
 }
 function prodCargar(){
   fetch('/api/productos').then(prodJson).then(function(d){
-    if (!Array.isArray(d)) { document.getElementById('prod-lista').innerHTML = '<p style="color:#C62828;text-align:center;padding:30px">No se pudo cargar el catálogo. ¿Ya se creó la tabla productos?</p>'; return; }
+    if (!Array.isArray(d)) { document.getElementById('prod-lista').innerHTML = '<p style="color:#C62828;text-align:center;padding:30px">' + escHtml((d && d.error) || 'No se pudo cargar el catálogo.') + '</p>'; return; }
     _prod.data = d; prodRender();
   }).catch(function(){ document.getElementById('prod-lista').innerHTML = '<p style="color:#C62828;text-align:center;padding:30px">Error de conexión</p>'; });
 }
