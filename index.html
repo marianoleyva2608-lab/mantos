@@ -2399,6 +2399,7 @@ var TABS_CONTROLADAS = [
   {id:'hxh', label:'Hora por Hora', icon:'&#9201;&#65039;', action:function(){hxhAbrir();}},
   {id:'checador', label:'Checador móvil', icon:'&#128205;', action:function(){cmAbrir();}},
   {id:'alta', label:'Alta de material', icon:'&#128230;', action:function(){altaAbrir();}},
+  {id:'productos', label:'Catálogo de Productos', icon:'&#128717;&#65039;', action:function(){prodAbrir();}},
   {id:'settings', label:'Configuración', icon:'&#9881;&#65039;', action:function(){showPage('settings');}}
 ];
 
@@ -9487,6 +9488,317 @@ function qrInstalarApp() {
     ? 'arriba a la derecha, junto a la barra de direcciones'
     : 'en la barra de abajo de Safari';
   m.style.display = 'flex';
+}
+</script>
+
+<!-- ═══════════ Catálogo de Productos (producto terminado) ═══════════ -->
+<style>
+.prod-btn{border:none;padding:10px 16px;border-radius:8px;font-size:15px;cursor:pointer;color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.prod-stat{flex:1;min-width:120px;background:#fff;border-radius:10px;padding:10px 12px;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.prod-stat b{display:block;font-size:20px;color:#1F5C2E}
+.prod-stat span{font-size:11px;color:#777;text-transform:uppercase}
+.prod-card{background:#fff;border-radius:10px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.1);display:flex;align-items:center;gap:12px;cursor:pointer}
+.prod-img{width:64px;height:64px;border-radius:8px;object-fit:cover;background:#F1F8E9;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:26px}
+.prod-tag{padding:2px 8px;border-radius:10px;font-size:11px}
+.prod-extra-row{display:flex;gap:6px;margin-bottom:6px}
+</style>
+<div id="page-productos" class="page">
+  <div class="hdr">
+    <button class="back" onclick="showPage('menu')" title="Inicio">&#8249;</button>
+    <div style="flex:1"><h1>&#128717;&#65039; Catálogo de Productos</h1><div class="sub">Producto terminado</div></div>
+  </div>
+  <div style="padding:14px">
+    <div id="prod-acciones" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <button class="prod-btn prod-edit" onclick="prodAbrirModal()" style="background:#2E7D32">&#43; Nuevo producto</button>
+      <a class="prod-btn" href="/api/productos/export/excel" style="background:#1565C0">&#128196; Exportar Excel</a>
+      <a class="prod-btn" href="/api/productos/export/pdf" style="background:#B71C1C">&#128196; Exportar PDF</a>
+      <button class="prod-btn prod-edit" id="prod-sel-btn" onclick="prodModoSeleccion()" style="background:#C62828">&#128465;&#65039; Borrar vendidos</button>
+      <label class="prod-btn prod-edit" style="background:#6A1B9A">&#128193; Importar Excel<input type="file" accept=".xlsx" style="display:none" onchange="prodImportar(this)"></label>
+      <input id="prod-buscar" type="text" placeholder="Buscar número de parte, descripción, referencia..." oninput="prodRender()" style="padding:8px 12px;border:1px solid #ccc;border-radius:8px;font-size:14px;flex:1;min-width:200px">
+      <select id="prod-orden" onchange="prodRender()" style="padding:8px 10px;border:1px solid #ccc;border-radius:8px;font-size:13px">
+        <option value="desc">🔤 Descripción A-Z</option>
+        <option value="np">🏷️ No. de parte</option>
+        <option value="cant_desc">📦 Cantidad: mayor → menor</option>
+        <option value="cant_asc">📦 Cantidad: menor → mayor</option>
+        <option value="costo_desc">💲 Costo: mayor → menor</option>
+      </select>
+    </div>
+    <div id="prod-sel-bar" style="display:none;position:sticky;top:70px;z-index:50;background:#FFEBEE;border:1px solid #C62828;border-radius:10px;padding:10px 12px;margin-bottom:12px;gap:8px;flex-wrap:wrap;align-items:center">
+      <b id="prod-sel-n" style="color:#C62828;flex:1;min-width:160px">0 seleccionados</b>
+      <button onclick="prodSelCero()" style="background:#fff;color:#C62828;border:1px solid #C62828;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px">Seleccionar cantidad 0</button>
+      <button onclick="prodSelTodos()" style="background:#fff;color:#555;border:1px solid #999;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px">Todos los visibles</button>
+      <button onclick="_prod.sel = {}; prodRender()" style="background:#fff;color:#555;border:1px solid #999;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px">Ninguno</button>
+      <button onclick="prodBorrarSeleccion()" style="background:#C62828;color:#fff;border:none;padding:7px 12px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:bold">&#128465;&#65039; Borrar seleccionados</button>
+      <button onclick="prodModoSeleccion()" style="background:#9E9E9E;color:#fff;border:none;padding:7px 12px;border-radius:6px;cursor:pointer;font-size:13px">Salir</button>
+    </div>
+    <div id="prod-stats" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
+    <div id="prod-lista"><p style="color:#888;text-align:center;padding:30px">Cargando...</p></div>
+  </div>
+</div>
+
+<div id="prod-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;overflow-y:auto">
+  <div style="background:#fff;max-width:560px;margin:30px auto;border-radius:12px;padding:18px">
+    <div style="display:flex;align-items:center;margin-bottom:12px">
+      <h3 id="prod-modal-titulo" style="flex:1;margin:0;color:#1F5C2E">Nuevo producto</h3>
+      <button onclick="prodCerrarModal()" style="background:none;border:none;font-size:24px;cursor:pointer">&times;</button>
+    </div>
+    <input type="hidden" id="prod-id">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div><label style="font-size:12px;color:#555">Número de parte</label><input id="prod-np" class="rf-inp" placeholder="Ej: TF-0123"></div>
+      <div><label style="font-size:12px;color:#555">Referencia</label><input id="prod-ref" class="rf-inp" placeholder="Cliente, dibujo, OC..."></div>
+      <div style="grid-column:1/-1"><label style="font-size:12px;color:#555">Descripción *</label><input id="prod-desc" class="rf-inp" placeholder="Descripción del producto"></div>
+      <div><label style="font-size:12px;color:#555">Cantidad</label><input id="prod-cant" class="rf-inp" type="number" step="any" min="0"></div>
+      <div><label style="font-size:12px;color:#555">Costo unitario ($)</label><input id="prod-costo" class="rf-inp" type="number" step="any" min="0"></div>
+    </div>
+    <div style="margin-top:12px">
+      <label style="font-size:12px;color:#555">Campos adicionales</label>
+      <div id="prod-extras" style="margin-top:4px"></div>
+      <button type="button" onclick="prodAgregarExtra()" style="background:#fff;color:#2E7D32;border:1px dashed #2E7D32;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:13px">&#43; Agregar campo</button>
+    </div>
+    <div style="margin-top:12px"><label style="font-size:12px;color:#555">Notas</label><textarea id="prod-notas" class="rf-inp" rows="2"></textarea></div>
+    <div style="margin-top:12px;display:flex;align-items:center;gap:10px">
+      <img id="prod-foto-prev" style="display:none;width:90px;height:90px;object-fit:cover;border-radius:8px;border:1px solid #ddd">
+      <label class="prod-btn" style="background:#455A64;font-size:13px;padding:8px 12px">&#128247; Foto<input type="file" accept="image/*" style="display:none" onchange="prodFoto(this)"></label>
+      <button type="button" id="prod-foto-quitar" onclick="prodQuitarFoto()" style="display:none;background:#fff;color:#C62828;border:1px solid #C62828;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:12px">Quitar foto</button>
+    </div>
+    <div id="prod-err" style="color:#C62828;font-size:13px;margin-top:10px"></div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button id="prod-guardar" onclick="prodGuardar()" class="prod-btn" style="background:#2E7D32;flex:1;justify-content:center">Guardar</button>
+      <button onclick="prodCerrarModal()" class="prod-btn" style="background:#9E9E9E">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var _prod = {data: [], foto: undefined, modoSel: false, sel: {}, visibles: []}; // foto: undefined = sin cambios, '' = quitar, 'data:...' = nueva
+function prodModoSeleccion(){
+  _prod.modoSel = !_prod.modoSel; _prod.sel = {};
+  document.getElementById('prod-sel-bar').style.display = _prod.modoSel ? 'flex' : 'none';
+  prodRender();
+}
+function prodToggleSel(id){ if (_prod.sel[id]) delete _prod.sel[id]; else _prod.sel[id] = true; prodRender(); }
+function prodSelCero(){ _prod.visibles.forEach(function(p){ if (!(Number(p.cantidad) > 0)) _prod.sel[p.id] = true; }); prodRender(); }
+function prodSelTodos(){ _prod.visibles.forEach(function(p){ _prod.sel[p.id] = true; }); prodRender(); }
+function prodBorrarSeleccion(){
+  var ids = Object.keys(_prod.sel).map(Number);
+  if (!ids.length) { alert('Selecciona los productos vendidos que quieres borrar.'); return; }
+  var nombres = _prod.data.filter(function(p){ return _prod.sel[p.id]; }).slice(0, 8).map(function(p){ return '• ' + (p.numero_parte ? p.numero_parte + ' — ' : '') + p.descripcion; });
+  if (!confirm('¿Borrar ' + ids.length + ' producto(s)? No se puede deshacer.\n\n' + nombres.join('\n') + (ids.length > 8 ? '\n… y ' + (ids.length - 8) + ' más' : ''))) return;
+  fetch('/api/productos/bulk-delete', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({usuario: prodUsuario(), ids: ids})})
+    .then(prodJson).then(function(d){
+      if (!d.ok) { alert(d.error || 'No se pudo borrar'); return; }
+      showToast('🗑️ ' + d.borrados + ' producto(s) borrados');
+      prodModoSeleccion(); prodCargar();
+    }).catch(function(){ alert('Error de conexión'); });
+}
+function prodPuedeEditar(){
+  var p = userTabPermisos();
+  return p === 'all' || p.indexOf('productos') !== -1;
+}
+function prodUsuario(){ return currentUser ? currentUser.email : ''; }
+function prodMoneda(n){ return '$' + (Number(n) || 0).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+function prodNum(n){ return (Number(n) || 0).toLocaleString('es-MX', {maximumFractionDigits: 3}); }
+function prodJson(r){ return r.json().catch(function(){ return {ok: false, error: 'Error del servidor (' + r.status + ')'}; }); }
+
+function prodAbrir(){
+  showPage('productos');
+  document.querySelectorAll('#prod-acciones .prod-edit').forEach(function(el){ el.style.display = prodPuedeEditar() ? '' : 'none'; });
+  prodCargar();
+}
+function prodCargar(){
+  fetch('/api/productos').then(prodJson).then(function(d){
+    if (!Array.isArray(d)) { document.getElementById('prod-lista').innerHTML = '<p style="color:#C62828;text-align:center;padding:30px">No se pudo cargar el catálogo. ¿Ya se creó la tabla productos?</p>'; return; }
+    _prod.data = d; prodRender();
+  }).catch(function(){ document.getElementById('prod-lista').innerHTML = '<p style="color:#C62828;text-align:center;padding:30px">Error de conexión</p>'; });
+}
+function prodRender(){
+  var q = (document.getElementById('prod-buscar').value || '').toLowerCase().trim();
+  var orden = document.getElementById('prod-orden').value;
+  var lista = _prod.data.filter(function(p){
+    if (!q) return true;
+    var txt = [p.numero_parte, p.descripcion, p.referencia, p.notas].concat((p.extras || []).map(function(e){ return e.campo + ' ' + e.valor; })).join(' ').toLowerCase();
+    return txt.indexOf(q) !== -1;
+  });
+  var cmp = {
+    desc: function(a, b){ return (a.descripcion || '').localeCompare(b.descripcion || ''); },
+    np: function(a, b){ return (a.numero_parte || '￿').localeCompare(b.numero_parte || '￿'); },
+    cant_desc: function(a, b){ return (b.cantidad || 0) - (a.cantidad || 0); },
+    cant_asc: function(a, b){ return (a.cantidad || 0) - (b.cantidad || 0); },
+    costo_desc: function(a, b){ return (b.costo || 0) - (a.costo || 0); }
+  }[orden];
+  lista.sort(cmp);
+  _prod.visibles = lista;
+  var nSel = Object.keys(_prod.sel).length;
+  document.getElementById('prod-sel-n').textContent = nSel + ' seleccionado' + (nSel === 1 ? '' : 's');
+  var piezas = 0, valor = 0;
+  lista.forEach(function(p){ piezas += Number(p.cantidad) || 0; valor += (Number(p.cantidad) || 0) * (Number(p.costo) || 0); });
+  document.getElementById('prod-stats').innerHTML =
+    '<div class="prod-stat"><b>' + lista.length + '</b><span>Productos' + (q ? ' (filtrados)' : '') + '</span></div>' +
+    '<div class="prod-stat"><b>' + prodNum(piezas) + '</b><span>Piezas en total</span></div>' +
+    '<div class="prod-stat"><b>' + prodMoneda(valor) + '</b><span>Valor (cant × costo)</span></div>';
+  if (!lista.length) { document.getElementById('prod-lista').innerHTML = '<p style="color:#888;text-align:center;padding:30px">' + (_prod.data.length ? 'Sin resultados' : 'Aún no hay productos. Agrega uno o importa un Excel.') + '</p>'; return; }
+  var edita = prodPuedeEditar() && !_prod.modoSel;
+  document.getElementById('prod-lista').innerHTML = lista.map(function(p){
+    if (_prod.modoSel) {
+      var marcado = !!_prod.sel[p.id];
+      return '<div class="prod-card" onclick="prodToggleSel(' + p.id + ')" style="' + (marcado ? 'outline:2px solid #C62828;background:#FFF5F5' : '') + '">' +
+        '<input type="checkbox" ' + (marcado ? 'checked' : '') + ' style="width:22px;height:22px;pointer-events:none">' +
+        '<div style="flex:1;min-width:0">' +
+          (p.numero_parte ? '<span class="prod-tag" style="background:#1F5C2E;color:#fff;font-family:monospace">🏷️ ' + escHtml(p.numero_parte) + '</span> ' : '') +
+          '<b>' + escHtml(p.descripcion) + '</b>' +
+          (p.referencia ? '<div style="font-size:12px;color:#666"><b>Ref:</b> ' + escHtml(p.referencia) + '</div>' : '') +
+        '</div>' +
+        '<div style="text-align:center;min-width:60px;font-weight:bold;color:' + (Number(p.cantidad) > 0 ? '#2E7D32' : '#C62828') + '">' + prodNum(p.cantidad) + '<div style="font-size:10px;color:#999;font-weight:normal">cantidad</div></div>' +
+      '</div>';
+    }
+    var img = p.tiene_foto
+      ? '<img class="prod-img" loading="lazy" src="/api/productos/' + p.id + '/foto?v=' + encodeURIComponent(p.actualizado || '') + '">'
+      : '<div class="prod-img">&#128717;&#65039;</div>';
+    var extras = (p.extras || []).map(function(e){ return '<b>' + escHtml(e.campo) + ':</b> ' + escHtml(e.valor); }).join(' &nbsp; ');
+    return '<div class="prod-card" onclick="' + (edita ? 'prodAbrirModal(' + p.id + ')' : '') + '">' + img +
+      '<div style="flex:1;min-width:0">' +
+        '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px">' +
+          (p.numero_parte ? '<span class="prod-tag" style="background:#1F5C2E;color:#fff;font-family:monospace">🏷️ ' + escHtml(p.numero_parte) + '</span>' : '') +
+          '<span style="font-weight:bold;font-size:15px">' + escHtml(p.descripcion) + '</span>' +
+        '</div>' +
+        '<div style="font-size:12px;color:#666">' +
+          (p.referencia ? '<b>Ref:</b> ' + escHtml(p.referencia) + ' &nbsp; ' : '') +
+          '<b>Costo:</b> ' + prodMoneda(p.costo) + (extras ? ' &nbsp; ' + extras : '') +
+        '</div>' +
+      '</div>' +
+      '<div style="text-align:center;min-width:70px;background:#E8F5E9;border-radius:10px;padding:8px 10px">' +
+        '<div style="font-size:20px;font-weight:bold;color:#2E7D32">' + prodNum(p.cantidad) + '</div>' +
+        '<div style="font-size:10px;color:#999">cantidad</div>' +
+      '</div>' +
+      (edita ? '<div style="display:flex;flex-direction:column;gap:6px">' +
+        '<button onclick="event.stopPropagation();prodAbrirModal(' + p.id + ')" style="background:#1565C0;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px">Editar</button>' +
+        '<button onclick="event.stopPropagation();prodAbrirModal(' + p.id + ',true)" style="background:#fff;color:#2E7D32;border:1px solid #2E7D32;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px">&#128203; Clonar</button>' +
+        '<button onclick="event.stopPropagation();prodBorrar(' + p.id + ')" style="background:#fff;color:#C62828;border:1px solid #C62828;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px">Borrar</button>' +
+      '</div>' : '') +
+    '</div>';
+  }).join('');
+}
+
+function prodAgregarExtra(campo, valor){
+  var div = document.createElement('div');
+  div.className = 'prod-extra-row';
+  div.innerHTML = '<input class="rf-inp prod-x-campo" placeholder="Campo (ej. Calibre)" style="flex:1">' +
+    '<input class="rf-inp prod-x-valor" placeholder="Valor" style="flex:1.4">' +
+    '<button type="button" onclick="this.parentNode.remove()" style="background:none;border:none;color:#C62828;font-size:20px;cursor:pointer">&times;</button>';
+  div.querySelector('.prod-x-campo').value = campo || '';
+  div.querySelector('.prod-x-valor').value = valor || '';
+  document.getElementById('prod-extras').appendChild(div);
+}
+function prodMostrarFoto(src){
+  var img = document.getElementById('prod-foto-prev');
+  img.style.display = src ? '' : 'none';
+  img.src = src || '';
+  document.getElementById('prod-foto-quitar').style.display = src ? '' : 'none';
+}
+function prodAbrirModal(id, clonar){
+  var p = id ? _prod.data.find(function(x){ return x.id === id; }) : null;
+  document.getElementById('prod-id').value = (p && !clonar) ? p.id : '';
+  document.getElementById('prod-modal-titulo').textContent = !p ? 'Nuevo producto' : (clonar ? 'Nuevo producto (clonado)' : 'Editar producto');
+  document.getElementById('prod-np').value = (p && !clonar) ? (p.numero_parte || '') : '';
+  document.getElementById('prod-desc').value = p ? (p.descripcion || '') : '';
+  document.getElementById('prod-ref').value = p ? (p.referencia || '') : '';
+  document.getElementById('prod-cant').value = p ? (p.cantidad || 0) : '';
+  document.getElementById('prod-costo').value = p ? (p.costo || 0) : '';
+  document.getElementById('prod-notas').value = p ? (p.notas || '') : '';
+  document.getElementById('prod-extras').innerHTML = '';
+  (p ? (p.extras || []) : []).forEach(function(e){ prodAgregarExtra(e.campo, clonar ? '' : e.valor); });
+  // Sugerir los campos extra que ya se usan en el catálogo para mantenerlos parejos
+  if (!p) {
+    var usados = [];
+    _prod.data.forEach(function(x){ (x.extras || []).forEach(function(e){ if (usados.indexOf(e.campo) === -1) usados.push(e.campo); }); });
+    usados.slice(0, 10).forEach(function(c){ prodAgregarExtra(c, ''); });
+  }
+  _prod.foto = undefined;
+  prodMostrarFoto(p && p.tiene_foto && !clonar ? '/api/productos/' + p.id + '/foto?v=' + encodeURIComponent(p.actualizado || '') : '');
+  document.getElementById('prod-err').textContent = '';
+  document.getElementById('prod-modal').style.display = 'block';
+}
+function prodCerrarModal(){ document.getElementById('prod-modal').style.display = 'none'; }
+function prodFoto(inp){
+  var f = inp.files && inp.files[0];
+  if (!f) return;
+  var img = new Image(), url = URL.createObjectURL(f);
+  img.onload = function(){
+    var k = Math.min(1, 900 / Math.max(img.width, img.height));
+    var c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    _prod.foto = c.toDataURL('image/jpeg', 0.8);
+    prodMostrarFoto(_prod.foto);
+  };
+  img.onerror = function(){ document.getElementById('prod-err').textContent = 'No se pudo leer la foto.'; };
+  img.src = url;
+  inp.value = '';
+}
+function prodQuitarFoto(){ _prod.foto = ''; prodMostrarFoto(''); }
+function prodGuardar(){
+  var err = document.getElementById('prod-err');
+  var desc = document.getElementById('prod-desc').value.trim();
+  if (!desc) { err.textContent = 'La descripción es obligatoria.'; return; }
+  var extras = [];
+  document.querySelectorAll('#prod-extras .prod-extra-row').forEach(function(r){
+    var c = r.querySelector('.prod-x-campo').value.trim(), v = r.querySelector('.prod-x-valor').value.trim();
+    if (c) extras.push({campo: c, valor: v});
+  });
+  var id = document.getElementById('prod-id').value;
+  var body = {
+    usuario: prodUsuario(),
+    numero_parte: document.getElementById('prod-np').value,
+    descripcion: desc,
+    referencia: document.getElementById('prod-ref').value,
+    cantidad: document.getElementById('prod-cant').value,
+    costo: document.getElementById('prod-costo').value,
+    notas: document.getElementById('prod-notas').value,
+    extras: extras
+  };
+  if (_prod.foto !== undefined) body.foto_b64 = _prod.foto;
+  var btn = document.getElementById('prod-guardar');
+  btn.disabled = true; btn.textContent = 'Guardando...';
+  fetch('/api/productos' + (id ? '/' + id : ''), {method: id ? 'PUT' : 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+    .then(prodJson).then(function(d){
+      if (!d.ok) { err.textContent = d.error || 'No se pudo guardar'; return; }
+      prodCerrarModal(); showToast('✅ Producto guardado'); prodCargar();
+    }).catch(function(){ err.textContent = 'Error de conexión'; })
+    .then(function(){ btn.disabled = false; btn.textContent = 'Guardar'; });
+}
+function prodBorrar(id){
+  var p = _prod.data.find(function(x){ return x.id === id; });
+  if (!p || !confirm('¿Borrar el producto "' + p.descripcion + '"? No se puede deshacer.')) return;
+  fetch('/api/productos/' + id + '?usuario=' + encodeURIComponent(prodUsuario()), {method: 'DELETE'})
+    .then(prodJson).then(function(d){
+      if (!d.ok) { alert(d.error || 'No se pudo borrar'); return; }
+      showToast('Producto borrado'); prodCargar();
+    });
+}
+function prodImportar(inp){
+  var f = inp.files && inp.files[0];
+  inp.value = '';
+  if (!f) return;
+  function enviar(soloVista){
+    var fd = new FormData();
+    fd.append('archivo', f); fd.append('usuario', prodUsuario());
+    if (soloVista) fd.append('solo_vista', '1');
+    return fetch('/api/productos/import', {method: 'POST', body: fd}).then(prodJson);
+  }
+  enviar(true).then(function(d){
+    if (!d.ok) { alert(d.error || 'No se pudo leer el archivo'); return; }
+    var msg = 'Importar "' + f.name + '":\n\n' +
+      '• Productos nuevos: ' + d.nuevos + '\n' +
+      '• Se actualizan (mismo número de parte): ' + d.actualizados + '\n' +
+      (d.extras.length ? '• Columnas como campos adicionales: ' + d.extras.join(', ') + '\n' : '') +
+      '\nLos productos que no vienen en el archivo se conservan. Las fotos no se tocan.\n¿Continuar?';
+    if (!confirm(msg)) return;
+    enviar(false).then(function(r){
+      if (!r.ok) { alert(r.error || 'No se pudo importar'); return; }
+      showToast('✅ Importados: ' + r.nuevos + ' nuevos, ' + r.actualizados + ' actualizados');
+      prodCargar();
+    });
+  }).catch(function(){ alert('Error de conexión'); });
 }
 </script>
 <script>
