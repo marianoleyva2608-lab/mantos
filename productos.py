@@ -240,100 +240,98 @@ def registrar_productos(app, sb):
 
     @app.route('/api/productos/export/pdf', methods=['GET'])
     def prod_exportar_pdf():
-        """Todos los productos en PDF horizontal, con foto miniatura y total."""
-        from reportlab.lib.pagesizes import A4, landscape
+        """Catalogo en PDF vertical: 2 productos por pagina con foto grande. Sin costos."""
+        from reportlab.lib.pagesizes import A4
         from reportlab.lib import colors
         from reportlab.lib.units import mm
-        from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
+        from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image, PageBreak
         from reportlab.lib.styles import ParagraphStyle
-        from reportlab.lib.enums import TA_CENTER, TA_RIGHT
+        from reportlab.lib.utils import ImageReader
         from html import escape as esc
 
-        con_fotos = request.args.get('fotos', '1') != '0'
-        rows = sb.select('productos', select=PROD_COLS_LISTA + (',foto_b64' if con_fotos else ''),
-                         order='descripcion.asc')
+        rows = sb.select('productos', select=PROD_COLS_LISTA + ',foto_b64', order='descripcion.asc')
+        VERDE_OSC, VERDE, GRIS = colors.HexColor('#1F5C2E'), colors.HexColor('#2E7D32'), colors.HexColor('#BDBDBD')
+        ANCHO_PAG, ALTO_PAG = A4
+        MARGEN = 10*mm
+        ancho = ANCHO_PAG - 2 * MARGEN
+        ALTO_TARJETA = 124*mm
+        FOTO_W, FOTO_H = 100*mm, 112*mm
+        hoy = datetime.date.today().strftime('%d/%m/%Y')
 
-        VERDE_OSC, VERDE, GRIS = colors.HexColor('#1F5C2E'), colors.HexColor('#2E7D32'), colors.HexColor('#F5F5F5')
-
-        def ps(size=7.5, bold=False, color=colors.black, align=0):
-            return ParagraphStyle('p', fontSize=size, leading=size + 2, textColor=color, alignment=align,
+        def ps(size=10, bold=False, color=colors.black, leading=None):
+            return ParagraphStyle('p', fontSize=size, leading=leading or size + 3, textColor=color,
                                   fontName='Helvetica-Bold' if bold else 'Helvetica')
-
-        def money(n):
-            return '${:,.2f}'.format(float(n or 0))
 
         def num(n):
             n = float(n or 0)
             return '{:,.0f}'.format(n) if n == int(n) else '{:,.3f}'.format(n).rstrip('0')
 
-        # Sin costos en el PDF (se reparte en mostrar el producto)
-        CW = [18*mm, 30*mm, 85*mm, 20*mm, 40*mm, 63*mm, 25*mm]
-        if not con_fotos:
-            CW[2] += CW[0]
-            CW = CW[1:]
-        ancho = sum(CW)
+        def foto(r):
+            if not r.get('foto_b64'):
+                return Paragraph('Sin foto', ParagraphStyle('sf', fontSize=11, textColor=colors.HexColor('#9E9E9E'), alignment=1))
+            try:
+                raw = base64.b64decode(r['foto_b64'])
+                iw, ih = ImageReader(io.BytesIO(raw)).getSize()
+                k = min(FOTO_W / iw, FOTO_H / ih)
+                return Image(io.BytesIO(raw), width=iw * k, height=ih * k)
+            except Exception:
+                return Paragraph('Foto no válida', ps(9, color=colors.HexColor('#9E9E9E')))
 
-        buf = io.BytesIO()
-        doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=8*mm, rightMargin=8*mm,
-                                topMargin=8*mm, bottomMargin=10*mm, title='Catálogo de Productos')
-        story = []
-        t = Table([[Paragraph('CATÁLOGO DE PRODUCTOS — PRODUCTO TERMINADO | AD-PACK', ps(12, True, colors.white, TA_CENTER))]],
-                  colWidths=[ancho])
-        t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, -1), VERDE_OSC),
-                               ('TOPPADDING', (0, 0), (-1, -1), 5), ('BOTTOMPADDING', (0, 0), (-1, -1), 5)]))
-        story.append(t)
-        total_piezas = sum(float(r.get('cantidad') or 0) for r in rows)
-        s = Table([['Productos: %d' % len(rows), 'Piezas: ' + num(total_piezas),
-                    'Fecha: ' + datetime.date.today().strftime('%d/%m/%Y')]], colWidths=[ancho / 3] * 3)
-        s.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, -1), VERDE), ('TEXTCOLOR', (0, 0), (-1, -1), colors.white),
-                               ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'), ('FONTSIZE', (0, 0), (-1, -1), 8),
-                               ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)]))
-        story += [s, Spacer(1, 2*mm)]
+        def datos(r):
+            filas = [[Paragraph(esc(r.get('descripcion') or ''), ps(14, True, VERDE_OSC, 17))]]
+            if r.get('numero_parte'):
+                filas.append([Paragraph('<b>No. de parte:</b> <font face="Courier-Bold">%s</font>' % esc(r['numero_parte']), ps(11))])
+            filas.append([Paragraph('<b>Cantidad:</b> ' + num(r.get('cantidad')), ps(11))])
+            if r.get('referencia'):
+                filas.append([Paragraph('<b>Referencia:</b> ' + esc(r['referencia']), ps(11))])
+            for e in (r.get('extras') or []):
+                filas.append([Paragraph('<b>%s:</b> %s' % (esc(e.get('campo') or ''), esc(e.get('valor') or '')), ps(11))])
+            if r.get('notas'):
+                filas.append([Paragraph('<b>Notas:</b> ' + esc(r['notas']).replace('\n', '<br/>'), ps(9.5, color=colors.HexColor('#555555')))])
+            t = Table(filas, colWidths=[ancho - FOTO_W - 14*mm])
+            t.setStyle(TableStyle([('LEFTPADDING', (0, 0), (-1, -1), 0), ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+                                   ('LINEBELOW', (0, 0), (-1, 0), 1, VERDE)]))
+            return t
 
-        enc = ['No. de parte', 'Descripción', 'Cantidad', 'Referencia', 'Campos adicionales', 'Notas']
-        if con_fotos:
-            enc = ['Foto'] + enc
-        data = [[Paragraph(h, ps(7.5, True, colors.white, TA_CENTER)) for h in enc]]
-        for r in rows:
-            extras = '<br/>'.join('<b>%s:</b> %s' % (esc(e.get('campo') or ''), esc(e.get('valor') or ''))
-                                  for e in (r.get('extras') or []))
-            fila = [Paragraph(esc(r.get('numero_parte') or ''), ps(7.5, True)),
-                    Paragraph(esc(r.get('descripcion') or ''), ps()),
-                    Paragraph(num(r.get('cantidad')), ps(align=TA_RIGHT)),
-                    Paragraph(esc(r.get('referencia') or ''), ps()),
-                    Paragraph(extras, ps(6.5)),
-                    Paragraph(esc(r.get('notas') or ''), ps(6.5))]
-            if con_fotos:
-                img = ''
-                if r.get('foto_b64'):
-                    try:
-                        img = Image(io.BytesIO(base64.b64decode(r['foto_b64'])), width=15*mm, height=15*mm,
-                                    kind='proportional')
-                    except Exception:
-                        img = ''
-                fila = [img] + fila
-            data.append(fila)
-        if not rows:
-            data.append([''] * (len(enc) - 1) + [''])
-            data[1][1 if con_fotos else 0] = Paragraph('Sin productos', ps())
+        def tarjeta(r):
+            t = Table([[foto(r), datos(r)]], colWidths=[FOTO_W + 6*mm, ancho - FOTO_W - 6*mm],
+                      rowHeights=[ALTO_TARJETA])
+            t.setStyle(TableStyle([('BOX', (0, 0), (-1, -1), 0.8, GRIS),
+                                   ('LINEAFTER', (0, 0), (0, 0), 0.5, GRIS),
+                                   ('ALIGN', (0, 0), (0, 0), 'CENTER'),
+                                   ('VALIGN', (0, 0), (0, 0), 'MIDDLE'),
+                                   ('VALIGN', (1, 0), (1, 0), 'TOP'),
+                                   ('TOPPADDING', (1, 0), (1, 0), 8), ('LEFTPADDING', (1, 0), (1, 0), 8)]))
+            return t
 
-        tb = Table(data, colWidths=CW, repeatRows=1)
-        estilo = [('BACKGROUND', (0, 0), (-1, 0), VERDE),
-                  ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#BDBDBD')),
-                  ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                  ('TOPPADDING', (0, 0), (-1, -1), 2), ('BOTTOMPADDING', (0, 0), (-1, -1), 2)]
-        for k in range(2, len(data), 2):
-            estilo.append(('BACKGROUND', (0, k), (-1, k), GRIS))
-        tb.setStyle(TableStyle(estilo))
-        story.append(tb)
-
-        def pie(canvas, d):
+        def encabezado(canvas, d):
             canvas.saveState()
-            canvas.setFont('Helvetica', 7)
-            canvas.drawRightString(landscape(A4)[0] - 8*mm, 5*mm, 'Página %d' % d.page)
+            canvas.setFillColor(VERDE_OSC)
+            canvas.rect(MARGEN, ALTO_PAG - MARGEN - 11*mm, ancho, 11*mm, stroke=0, fill=1)
+            canvas.setFillColor(colors.white)
+            canvas.setFont('Helvetica-Bold', 13)
+            canvas.drawString(MARGEN + 4*mm, ALTO_PAG - MARGEN - 7.5*mm, 'CATÁLOGO DE PRODUCTOS | AD-PACK')
+            canvas.setFont('Helvetica', 9)
+            canvas.drawRightString(MARGEN + ancho - 4*mm, ALTO_PAG - MARGEN - 7.5*mm,
+                                   '%s  ·  %d productos' % (hoy, len(rows)))
+            canvas.setFillColor(colors.HexColor('#777777'))
+            canvas.setFont('Helvetica', 8)
+            canvas.drawRightString(MARGEN + ancho, 6*mm, 'Página %d' % d.page)
             canvas.restoreState()
 
-        doc.build(story, onFirstPage=pie, onLaterPages=pie)
+        buf = io.BytesIO()
+        doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=MARGEN, rightMargin=MARGEN,
+                                topMargin=MARGEN + 15*mm, bottomMargin=12*mm, title='Catálogo de Productos')
+        story = []
+        if not rows:
+            story.append(Paragraph('Sin productos en el catálogo.', ps(12)))
+        for i, r in enumerate(rows):
+            if i and i % 2 == 0:
+                story.append(PageBreak())
+            elif i % 2 == 1:
+                story.append(Spacer(1, 6*mm))
+            story.append(tarjeta(r))
+        doc.build(story, onFirstPage=encabezado, onLaterPages=encabezado)
         buf.seek(0)
         return send_file(buf, as_attachment=True,
                          download_name='Catalogo_Productos_' + datetime.date.today().isoformat() + '.pdf',
