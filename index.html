@@ -1375,7 +1375,8 @@ function getPasswords(){
 }
 // Permisos que no son pestañas del menu (acciones dentro de un modulo)
 var PERMISOS_EXTRA = [
-  {id:'hxh_metas', label:'&#9881;&#65039; Hora por Hora: configurar metas'}
+  {id:'hxh_metas', label:'&#9881;&#65039; Hora por Hora: configurar metas'},
+  {id:'calc_pet_param', label:'&#129518; Calculador PET: editar parámetros'}
 ];
 function renderPermisosCheckboxes(containerId, checkedList){
   const el = document.getElementById(containerId);
@@ -2400,6 +2401,7 @@ var TABS_CONTROLADAS = [
   {id:'checador', label:'Checador móvil', icon:'&#128205;', action:function(){cmAbrir();}},
   {id:'alta', label:'Alta de material', icon:'&#128230;', action:function(){altaAbrir();}},
   {id:'productos', label:'Catálogo de Productos', icon:'&#128717;&#65039;', action:function(){prodAbrir();}},
+  {id:'calc', label:'Calculador', icon:'&#129518;', action:function(){showPage('calc');}},
   {id:'settings', label:'Configuración', icon:'&#9881;&#65039;', action:function(){showPage('settings');}}
 ];
 
@@ -9797,6 +9799,395 @@ function prodImportar(inp){
       if (!r.ok) { alert(r.error || 'No se pudo importar'); return; }
       showToast('✅ Importados: ' + r.nuevos + ' nuevos, ' + r.actualizados + ' actualizados');
       prodCargar();
+    });
+  }).catch(function(){ alert('Error de conexión'); });
+}
+</script>
+<!-- ═══════════════ CALCULADOR ═══════════════ -->
+<style>
+.cpet-box{background:#fff;border-radius:10px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.cpet-box h3{margin:0 0 10px;font-size:15px;color:#1F5C2E}
+.cpet-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.cpet-lbl{font-size:12px;color:#555}
+.cpet-inp{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #ccc;border-radius:6px;font-size:15px;margin-top:2px;background:#FFFDE7}
+.cpet-inp[readonly],.cpet-inp:disabled{background:#f5f5f5}
+.cpet-kpi{background:#F1F8E9;border-radius:8px;padding:10px 12px}
+.cpet-kpi span{display:block;font-size:11px;color:#666;text-transform:uppercase}
+.cpet-kpi b{font-size:20px;color:#1F5C2E}
+.cpet-kpi.main{background:#1F5C2E}.cpet-kpi.main span{color:#C8E6C9}.cpet-kpi.main b{color:#fff}
+.cpet-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.cpet-tab{flex:1;min-width:100px;border:1.5px solid #2E7D32;background:#fff;color:#2E7D32;padding:9px;border-radius:8px;font-size:14px;cursor:pointer;font-weight:600}
+.cpet-tab.on{background:#2E7D32;color:#fff}
+.cpet-est{display:inline-block;padding:3px 10px;border-radius:10px;font-size:12px;font-weight:600}
+.cpet-est.ok{background:#E8F5E9;color:#2E7D32}.cpet-est.warn{background:#FFF3E0;color:#E65100}.cpet-est.pedir{background:#E3F2FD;color:#1565C0}
+.cpet-tbl{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+.cpet-tbl th{background:#1F5C2E;color:#fff;padding:7px 8px;text-align:left;font-weight:600;position:sticky;top:0}
+.cpet-tbl td{padding:5px 8px;border-bottom:1px solid #eee}
+.cpet-tbl td.n{text-align:right}
+.cpet-tbl input{width:90px;padding:6px;border:1px solid #ccc;border-radius:5px;font-size:13px;background:#FFFDE7}
+.cpet-tbl tfoot td{font-weight:700;background:#F1F8E9}
+.cpet-btn{border:none;padding:9px 14px;border-radius:8px;font-size:14px;cursor:pointer;color:#fff;display:inline-flex;align-items:center;gap:6px}
+</style>
+
+<div id="page-calc" class="page" style="background:#f5f5f5">
+  <div class="hdr">
+    <button class="back" onclick="showPage('menu')" title="Inicio">&#8249;</button>
+    <div style="flex:1"><h1>&#129518; Calculador</h1><div class="sub">Herramientas de cálculo</div></div>
+  </div>
+  <div style="padding:14px">
+    <div class="mgrid mod">
+      <div class="mcard" onclick="cpetAbrir()">
+        <div class="micon">&#127902;&#65039;</div>
+        <div class="minfo"><div class="mname">Calculador de PET</div><div style="font-size:12px;color:#777">Rollos y kg a pedir · forecast semanal</div></div>
+        <div class="marr">&#8250;</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="page-calc-pet" class="page" style="background:#f5f5f5;padding-bottom:30px">
+  <div class="hdr">
+    <button class="back" onclick="showPage('calc')" title="Calculador">&#8249;</button>
+    <div style="flex:1"><h1>&#127902;&#65039; Calculador de PET</h1><div class="sub">Material para termoformado</div></div>
+  </div>
+  <div style="padding:14px;max-width:1100px;margin:0 auto;width:100%;box-sizing:border-box">
+    <div class="cpet-tabs">
+      <button class="cpet-tab on" data-t="pedido" onclick="cpetTab('pedido')">Pedido</button>
+      <button class="cpet-tab" data-t="forecast" onclick="cpetTab('forecast')">Forecast semanal</button>
+      <button class="cpet-tab" data-t="param" onclick="cpetTab('param')">Parámetros</button>
+    </div>
+
+    <!-- Producto (compartido por Pedido y Forecast) -->
+    <div class="cpet-box" id="cpet-prod-box">
+      <div class="cpet-grid">
+        <div><label class="cpet-lbl">Producto</label><select id="cpet-prod" class="cpet-inp" onchange="cpetCambioProducto()"></select></div>
+        <div><label class="cpet-lbl">Kg por rollo a pedir</label><input id="cpet-kgrollo" class="cpet-inp" type="number" min="0" step="any" oninput="cpetCalcular()"></div>
+      </div>
+      <div class="cpet-grid" style="margin-top:10px">
+        <div class="cpet-kpi"><span>Calibre PET</span><b id="cpet-r-cal">—</b></div>
+        <div class="cpet-kpi"><span>Kg rollo de referencia</span><b id="cpet-r-kgref">—</b></div>
+        <div class="cpet-kpi"><span>Piezas por rollo ref.</span><b id="cpet-r-pzr">—</b></div>
+        <div class="cpet-kpi"><span>Piezas por kg</span><b id="cpet-r-ppk">—</b></div>
+      </div>
+    </div>
+
+    <!-- PEDIDO -->
+    <div id="cpet-v-pedido">
+      <div class="cpet-box">
+        <h3>Pedido por cantidad de piezas</h3>
+        <div class="cpet-grid">
+          <div><label class="cpet-lbl">Piezas necesarias</label><input id="cpet-piezas" class="cpet-inp" type="number" min="0" step="1" oninput="cpetCalcular()" placeholder="Ej: 2300"></div>
+          <div style="display:flex;align-items:flex-end"><span id="cpet-estado" class="cpet-est warn">Selecciona producto</span></div>
+        </div>
+        <div class="cpet-grid" style="margin-top:12px">
+          <div class="cpet-kpi main"><span>Rollos a pedir</span><b id="cpet-o-rollos">—</b></div>
+          <div class="cpet-kpi main"><span>Kg a solicitar</span><b id="cpet-o-kgsol">—</b></div>
+          <div class="cpet-kpi"><span>Kg de consumo</span><b id="cpet-o-kgcons">—</b></div>
+          <div class="cpet-kpi"><span>Piezas estimadas</span><b id="cpet-o-pzest">—</b></div>
+          <div class="cpet-kpi"><span>Piezas excedentes</span><b id="cpet-o-pzexc">—</b></div>
+        </div>
+        <p style="font-size:12px;color:#777;margin:12px 0 0">El rendimiento se estima proporcional al peso, para el mismo producto y calibre, con piezas buenas por rollo.</p>
+      </div>
+    </div>
+
+    <!-- FORECAST -->
+    <div id="cpet-v-forecast" style="display:none">
+      <div class="cpet-box">
+        <h3>Forecast semanal y plan de solicitud</h3>
+        <div class="cpet-grid">
+          <div><label class="cpet-lbl">Inicio del forecast</label><input id="cpet-f-inicio" class="cpet-inp" type="date" onchange="cpetFcGuardar()"></div>
+          <div><label class="cpet-lbl">Inventario inicial (kg)</label><input id="cpet-f-inv" class="cpet-inp" type="number" min="0" step="any" oninput="cpetFcGuardar()"></div>
+          <div><label class="cpet-lbl">Anticipación (días)</label><input id="cpet-f-ant" class="cpet-inp" type="number" min="0" step="1" oninput="cpetFcGuardar()"></div>
+        </div>
+        <p style="font-size:12px;color:#777;margin:10px 0">Captura las semanas en orden; usa 0 si no producirás. El sobrante pasa a la siguiente semana. El inventario inicial debe ser PET utilizable para este producto. "Solicitar el" no ajusta fines de semana ni festivos.</p>
+        <div style="overflow-x:auto;max-height:65vh;border:1px solid #eee;border-radius:8px">
+          <table class="cpet-tbl">
+            <thead><tr><th>Semana</th><th>Piezas previstas</th><th>Kg consumo</th><th>Stock inicial (kg)</th><th>Rollos a pedir</th><th>Kg a solicitar</th><th>Stock final (kg)</th><th>Solicitar el</th><th>Estado</th></tr></thead>
+            <tbody id="cpet-f-body"></tbody>
+            <tfoot id="cpet-f-foot"></tfoot>
+          </table>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="cpet-btn" style="background:#2E7D32" onclick="cpetFcSemanas(1)">&#43; Semana</button>
+          <button class="cpet-btn" style="background:#757575" onclick="cpetFcSemanas(-1)">&#8722; Semana</button>
+          <button class="cpet-btn" style="background:#C62828" onclick="cpetFcLimpiar()">Limpiar piezas</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PARAMETROS -->
+    <div id="cpet-v-param" style="display:none">
+      <div class="cpet-box">
+        <h3>Parámetros de productos y PET</h3>
+        <div id="cpet-p-acc" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <button class="cpet-btn" style="background:#2E7D32" onclick="cpetParAgregar()">&#43; Producto</button>
+          <button class="cpet-btn" style="background:#1565C0" onclick="cpetParGuardar()">&#128190; Guardar</button>
+          <label class="cpet-btn" style="background:#6A1B9A">&#128193; Importar Excel<input type="file" accept=".xlsx" style="display:none" onchange="cpetParImportar(this)"></label>
+        </div>
+        <div id="cpet-p-ro" style="display:none;font-size:12px;color:#777;margin-bottom:8px">Solo lectura. Pide el permiso "Calculador PET: editar parámetros" para cambiarlos.</div>
+        <div style="overflow-x:auto">
+          <table class="cpet-tbl">
+            <thead><tr><th>Producto</th><th>Calibre</th><th>Kg rollo ref.</th><th>Piezas buenas por rollo</th><th>Piezas por kg</th><th>Estado</th><th></th></tr></thead>
+            <tbody id="cpet-p-body"></tbody>
+          </table>
+        </div>
+        <div id="cpet-p-msg" style="font-size:13px;margin-top:8px"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var _cpet = {param: [], edit: [], tab: 'pedido', sucio: false};
+var CPET_LS = 'cpet_estado';
+
+function cpetPuedeEditar(){
+  var p = userTabPermisos();
+  return p === 'all' || p.indexOf('calc_pet_param') !== -1;
+}
+function cpetUsuario(){ return currentUser ? currentUser.email : ''; }
+function cpetN(v){ if (v === '' || v === null || v === undefined) return null; var n = Number(v); return isFinite(n) ? n : null; }
+function cpetFmt(n, dec){ return n === null || n === undefined || n === '' ? '—' : Number(n).toLocaleString('es-MX', {maximumFractionDigits: dec === undefined ? 2 : dec}); }
+// ROUNDUP/ROUNDDOWN como Excel, sin arrastrar errores de punto flotante (p. ej. 2.0000000001)
+function cpetCeil(x){ return Math.ceil(Math.round(x * 1e6) / 1e6); }
+function cpetFloor(x){ return Math.floor(Math.round(x * 1e6) / 1e6); }
+function cpetLS(){ try { return JSON.parse(localStorage.getItem(CPET_LS) || '{}'); } catch (e) { return {}; } }
+function cpetLSset(o){ try { localStorage.setItem(CPET_LS, JSON.stringify(o)); } catch (e) {} }
+
+function cpetEstadoParam(p, lista){
+  if (!p.producto) return 'Falta producto';
+  if (lista.filter(function(x){ return (x.producto || '').trim().toUpperCase() === p.producto.trim().toUpperCase(); }).length > 1) return 'Producto duplicado';
+  if (!String(p.calibre || '').trim()) return 'Falta calibre';
+  var kg = cpetN(p.kg_rollo), pz = cpetN(p.piezas_rollo);
+  if (kg === null || kg <= 0) return 'Revisa kg de referencia';
+  if (pz === null || pz <= 0 || pz !== Math.floor(pz)) return 'Revisa piezas por rollo';
+  return 'Listo';
+}
+function cpetPpk(p){ return p && cpetEstadoParam(p, _cpet.param) === 'Listo' ? Number(p.piezas_rollo) / Number(p.kg_rollo) : null; }
+function cpetSel(){ var v = document.getElementById('cpet-prod').value; return _cpet.param.find(function(p){ return p.producto === v; }) || null; }
+
+function cpetAbrir(){
+  showPage('calc-pet');
+  fetch('/api/calc/pet/parametros').then(function(r){ return r.json(); }).then(function(d){
+    _cpet.param = Array.isArray(d) ? d : [];
+    cpetLlenarProductos();
+    cpetTab(_cpet.tab);
+  }).catch(function(){ showToast('No se pudieron cargar los parámetros de PET'); });
+}
+function cpetLlenarProductos(){
+  var st = cpetLS(), sel = document.getElementById('cpet-prod');
+  var actual = sel.value || st.producto || '';
+  sel.innerHTML = '<option value="">— Selecciona —</option>' + _cpet.param.map(function(p){
+    return '<option value="' + escHtml(p.producto) + '">' + escHtml(p.producto) + (p.calibre ? ' · cal. ' + escHtml(String(p.calibre)) : '') + '</option>';
+  }).join('');
+  sel.value = _cpet.param.some(function(p){ return p.producto === actual; }) ? actual : '';
+  document.getElementById('cpet-kgrollo').value = st.kgRollo != null ? st.kgRollo : '';
+  document.getElementById('cpet-piezas').value = st.piezas != null ? st.piezas : '';
+  if (sel.value && document.getElementById('cpet-kgrollo').value === '') { var p = cpetSel(); if (p && p.kg_rollo) document.getElementById('cpet-kgrollo').value = p.kg_rollo; }
+  cpetCalcular();
+}
+function cpetCambioProducto(){
+  var p = cpetSel();
+  if (p && p.kg_rollo) document.getElementById('cpet-kgrollo').value = p.kg_rollo;
+  cpetCalcular();
+}
+function cpetTab(t){
+  if (_cpet.tab === 'param' && t !== 'param' && _cpet.sucio && !confirm('Hay cambios sin guardar en Parámetros. ¿Salir sin guardar?')) return;
+  if (t !== 'param') _cpet.sucio = false;
+  _cpet.tab = t;
+  document.querySelectorAll('.cpet-tab').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-t') === t); });
+  ['pedido', 'forecast', 'param'].forEach(function(v){ document.getElementById('cpet-v-' + v).style.display = v === t ? '' : 'none'; });
+  document.getElementById('cpet-prod-box').style.display = t === 'param' ? 'none' : '';
+  if (t === 'forecast') cpetFcCargar();
+  if (t === 'param') cpetParRender();
+}
+
+// ── Pedido ──────────────────────────────────────────────
+function cpetCalcular(){
+  var p = cpetSel(), ppk = cpetPpk(p);
+  var pz = cpetN(document.getElementById('cpet-piezas').value);
+  var kgR = cpetN(document.getElementById('cpet-kgrollo').value);
+  var st = cpetLS(); st.producto = p ? p.producto : ''; st.piezas = pz; st.kgRollo = kgR; cpetLSset(st);
+
+  document.getElementById('cpet-r-cal').textContent = p && p.calibre ? p.calibre : '—';
+  document.getElementById('cpet-r-kgref').textContent = p ? cpetFmt(p.kg_rollo) : '—';
+  document.getElementById('cpet-r-pzr').textContent = p ? cpetFmt(p.piezas_rollo, 0) : '—';
+  document.getElementById('cpet-r-ppk').textContent = ppk ? cpetFmt(ppk, 4) : '—';
+
+  var est = !p ? 'Selecciona producto' : (!ppk ? 'Completa parámetros' :
+    (pz === null || pz < 0 || pz !== Math.floor(pz) ? 'Revisa piezas necesarias' :
+    (kgR === null || kgR <= 0 ? 'Revisa kg por rollo' : 'Listo')));
+  var e = document.getElementById('cpet-estado');
+  e.textContent = est; e.className = 'cpet-est ' + (est === 'Listo' ? 'ok' : 'warn');
+  var o = {rollos: null, kgsol: null, kgcons: null, pzest: null, pzexc: null};
+  if (est === 'Listo') {
+    o.kgcons = pz / ppk;
+    o.rollos = cpetCeil(o.kgcons / kgR);
+    o.kgsol = o.rollos * kgR;
+    o.pzest = cpetFloor(o.kgsol * ppk);
+    o.pzexc = o.pzest - pz;
+  }
+  document.getElementById('cpet-o-rollos').textContent = cpetFmt(o.rollos, 0);
+  document.getElementById('cpet-o-kgsol').textContent = cpetFmt(o.kgsol);
+  document.getElementById('cpet-o-kgcons').textContent = cpetFmt(o.kgcons);
+  document.getElementById('cpet-o-pzest').textContent = cpetFmt(o.pzest, 0);
+  document.getElementById('cpet-o-pzexc').textContent = cpetFmt(o.pzexc, 0);
+  if (_cpet.tab === 'forecast') cpetFcRender();
+}
+
+// ── Forecast ────────────────────────────────────────────
+function cpetLunesProximo(){
+  var d = new Date(); d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
+  return d.toISOString().slice(0, 10);
+}
+function cpetFcCargar(){
+  var fc = cpetLS().fc || {};
+  document.getElementById('cpet-f-inicio').value = fc.inicio || cpetLunesProximo();
+  document.getElementById('cpet-f-inv').value = fc.inv != null ? fc.inv : 0;
+  document.getElementById('cpet-f-ant').value = fc.ant != null ? fc.ant : 7;
+  _cpet.semanas = Array.isArray(fc.semanas) && fc.semanas.length ? fc.semanas.slice(0, 26) : ['', '', '', '', '', '', '', ''];
+  cpetFcRender();
+}
+function cpetFcGuardar(){
+  var st = cpetLS();
+  st.fc = {
+    inicio: document.getElementById('cpet-f-inicio').value,
+    inv: cpetN(document.getElementById('cpet-f-inv').value),
+    ant: cpetN(document.getElementById('cpet-f-ant').value),
+    semanas: _cpet.semanas
+  };
+  cpetLSset(st);
+  cpetFcCalcular();
+}
+function cpetFcSemanas(delta){
+  if (delta > 0 && _cpet.semanas.length < 26) _cpet.semanas.push('');
+  if (delta < 0 && _cpet.semanas.length > 1) _cpet.semanas.pop();
+  cpetFcRender(); cpetFcGuardar();
+}
+function cpetFcLimpiar(){
+  if (!confirm('¿Borrar las piezas capturadas de todas las semanas?')) return;
+  _cpet.semanas = _cpet.semanas.map(function(){ return ''; });
+  cpetFcRender(); cpetFcGuardar();
+}
+function cpetFcRender(){
+  var body = document.getElementById('cpet-f-body');
+  body.innerHTML = _cpet.semanas.map(function(v, i){
+    return '<tr id="cpet-f-r' + i + '"><td></td><td><input type="number" min="0" step="1" value="' + escHtml(String(v)) + '" oninput="_cpet.semanas[' + i + ']=this.value;cpetFcGuardar()"></td>' +
+      '<td class="n"></td><td class="n"></td><td class="n"></td><td class="n"></td><td class="n"></td><td></td><td></td></tr>';
+  }).join('');
+  cpetFcCalcular();
+}
+function cpetFcCalcular(){
+  var p = cpetSel(), ppk = cpetPpk(p);
+  var kgR = cpetN(document.getElementById('cpet-kgrollo').value);
+  var ini = document.getElementById('cpet-f-inicio').value;
+  var inv = cpetN(document.getElementById('cpet-f-inv').value);
+  var ant = cpetN(document.getElementById('cpet-f-ant').value);
+  var fechaOk = !!ini, antOk = ant !== null && ant >= 0 && ant === Math.floor(ant);
+  var base = ini ? new Date(ini + 'T00:00:00') : null;
+  var fd = function(d){ return d.toLocaleDateString('es-MX', {weekday: 'short', day: '2-digit', month: 'short', year: '2-digit'}); };
+  var stock = inv !== null && inv >= 0 ? inv : null;
+  var tot = {pz: 0, kg: 0, rollos: 0, kgsol: 0, nPz: 0, nKg: 0, nR: 0};
+
+  _cpet.semanas.forEach(function(v, i){
+    var tr = document.getElementById('cpet-f-r' + i); if (!tr) return;
+    var td = tr.children;
+    var f = base ? new Date(base.getTime() + i * 7 * 864e5) : null;
+    td[0].textContent = f ? fd(f) : 'Semana ' + (i + 1);
+    var pz = cpetN(v);
+    if (pz !== null) { tot.pz += pz; tot.nPz++; }
+    var kg = (pz !== null && pz >= 0 && pz === Math.floor(pz) && ppk) ? pz / ppk : null;
+    var sIni = stock;
+    var rollos = (kg !== null && sIni !== null && kgR !== null && kgR > 0) ? cpetCeil(Math.max(0, kg - sIni) / kgR) : null;
+    var kgsol = rollos !== null ? rollos * kgR : null;
+    var sFin = (kgsol !== null) ? Math.max(0, sIni + kgsol - kg) : null;
+    var sol = (rollos > 0 && f && antOk) ? new Date(f.getTime() - ant * 864e5) : null;
+    var est = v === '' || v === null ? 'Captura piezas' : (kg === null ? 'Revisa piezas o parámetros' :
+      (sIni === null ? 'Revisa stock / semana anterior' : (rollos === null ? 'Revisa kg por rollo' :
+      (!fechaOk || !antOk ? 'Revisa fecha / anticipación' : (rollos === 0 ? 'Cubierto con inventario' : 'Solicitar PET')))));
+    if (kg !== null) { tot.kg += kg; tot.nKg++; }
+    if (rollos !== null) { tot.rollos += rollos; tot.kgsol += kgsol; tot.nR++; }
+    td[2].textContent = cpetFmt(kg); td[3].textContent = cpetFmt(sIni); td[4].textContent = cpetFmt(rollos, 0);
+    td[5].textContent = cpetFmt(kgsol); td[6].textContent = cpetFmt(sFin);
+    td[7].textContent = sol ? fd(sol) : '';
+    td[8].innerHTML = '<span class="cpet-est ' + (est === 'Solicitar PET' ? 'pedir' : est === 'Cubierto con inventario' ? 'ok' : 'warn') + '">' + est + '</span>';
+    stock = sFin;
+  });
+  var rev = '<span style="color:#E65100">Revisa semanas</span>';
+  document.getElementById('cpet-f-foot').innerHTML = '<tr><td>Total</td><td class="n">' + cpetFmt(tot.pz, 0) + '</td>' +
+    '<td class="n">' + (tot.nKg === tot.nPz ? cpetFmt(tot.kg) : rev) + '</td><td></td>' +
+    '<td class="n">' + (tot.nR === tot.nPz ? cpetFmt(tot.rollos, 0) : rev) + '</td>' +
+    '<td class="n">' + (tot.nR === tot.nPz ? cpetFmt(tot.kgsol) : rev) + '</td><td colspan="3"></td></tr>';
+}
+
+// ── Parámetros ──────────────────────────────────────────
+function cpetParRender(){
+  var ed = cpetPuedeEditar();
+  document.getElementById('cpet-p-acc').style.display = ed ? 'flex' : 'none';
+  document.getElementById('cpet-p-ro').style.display = ed ? 'none' : '';
+  if (!_cpet.sucio) _cpet.edit = _cpet.param.map(function(p){ return Object.assign({}, p); });
+  var lista = _cpet.edit;
+  document.getElementById('cpet-p-body').innerHTML = lista.map(function(p, i){
+    var est = cpetEstadoParam(p, lista);
+    var ppk = est === 'Listo' ? Number(p.piezas_rollo) / Number(p.kg_rollo) : null;
+    var inp = function(k, tipo, w){
+      var val = p[k] === null || p[k] === undefined ? '' : String(p[k]);
+      return ed ? '<input ' + (tipo ? 'type="number" min="0" step="any" ' : '') + 'style="width:' + w + 'px" value="' + escHtml(val) + '" oninput="cpetParSet(' + i + ',\'' + k + '\',this.value)">' : escHtml(val || '—');
+    };
+    return '<tr><td>' + inp('producto', false, 160) + '</td><td>' + inp('calibre', false, 60) + '</td><td>' + inp('kg_rollo', true, 80) + '</td><td>' + inp('piezas_rollo', true, 80) + '</td>' +
+      '<td class="n" id="cpet-p-ppk' + i + '">' + cpetFmt(ppk, 4) + '</td>' +
+      '<td id="cpet-p-est' + i + '"><span class="cpet-est ' + (est === 'Listo' ? 'ok' : 'warn') + '">' + est + '</span></td>' +
+      '<td>' + (ed ? '<button onclick="cpetParQuitar(' + i + ')" style="background:none;border:none;color:#C62828;font-size:18px;cursor:pointer" title="Quitar">&#128465;</button>' : '') + '</td></tr>';
+  }).join('') || '<tr><td colspan="7" style="text-align:center;color:#888;padding:14px">Sin productos</td></tr>';
+}
+function cpetParSet(i, k, v){
+  _cpet.edit[i][k] = v; _cpet.sucio = true;
+  // Solo refresca las columnas calculadas para no perder el foco
+  _cpet.edit.forEach(function(p, j){
+    var est = cpetEstadoParam(p, _cpet.edit);
+    var c = document.getElementById('cpet-p-est' + j), q = document.getElementById('cpet-p-ppk' + j);
+    if (c) c.innerHTML = '<span class="cpet-est ' + (est === 'Listo' ? 'ok' : 'warn') + '">' + est + '</span>';
+    if (q) q.textContent = cpetFmt(est === 'Listo' ? Number(p.piezas_rollo) / Number(p.kg_rollo) : null, 4);
+  });
+}
+function cpetParAgregar(){
+  if (!_cpet.sucio) _cpet.edit = _cpet.param.map(function(p){ return Object.assign({}, p); });
+  _cpet.edit.push({producto: '', calibre: '', kg_rollo: 33, piezas_rollo: ''}); _cpet.sucio = true; cpetParRender();
+}
+function cpetParQuitar(i){
+  if (!confirm('¿Quitar ' + (_cpet.edit[i].producto || 'esta fila') + '? Se aplica al guardar.')) return;
+  _cpet.edit.splice(i, 1); _cpet.sucio = true; cpetParRender();
+}
+function cpetParGuardar(){
+  var msg = document.getElementById('cpet-p-msg');
+  fetch('/api/calc/pet/parametros', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({usuario: cpetUsuario(), parametros: _cpet.edit})})
+    .then(function(r){ return r.json(); }).then(function(d){
+      if (!d.ok) { msg.style.color = '#C62828'; msg.textContent = d.error || 'No se pudo guardar'; return; }
+      msg.style.color = '#2E7D32'; msg.textContent = '✓ Guardado: ' + d.total + ' productos';
+      _cpet.sucio = false; cpetAbrirRecargar();
+    }).catch(function(){ msg.style.color = '#C62828'; msg.textContent = 'Error de conexión'; });
+}
+function cpetAbrirRecargar(){
+  fetch('/api/calc/pet/parametros').then(function(r){ return r.json(); }).then(function(d){
+    _cpet.param = Array.isArray(d) ? d : []; cpetLlenarProductos(); cpetParRender();
+  });
+}
+function cpetParImportar(input){
+  var f = input.files[0]; input.value = ''; if (!f) return;
+  var enviar = function(soloVista){
+    var fd = new FormData(); fd.append('archivo', f); fd.append('usuario', cpetUsuario());
+    if (soloVista) fd.append('solo_vista', '1');
+    return fetch('/api/calc/pet/importar', {method: 'POST', body: fd}).then(function(r){ return r.json(); });
+  };
+  enviar(true).then(function(d){
+    if (!d.ok) { alert(d.error || 'No se pudo leer el archivo'); return; }
+    if (!confirm('Importar "' + f.name + '": ' + d.total + ' productos.\n\nReemplaza TODA la lista de parámetros actual. ¿Continuar?')) return;
+    enviar(false).then(function(r){
+      if (!r.ok) { alert(r.error || 'No se pudo importar'); return; }
+      showToast('✅ Parámetros importados: ' + r.total);
+      _cpet.sucio = false; cpetAbrirRecargar();
     });
   }).catch(function(){ alert('Error de conexión'); });
 }
