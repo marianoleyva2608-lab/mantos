@@ -4338,7 +4338,20 @@ function reqFirmarSesion(btn){
     +'<div><div style="font-size:9px;color:#2e7d32;font-weight:700;text-transform:uppercase">Firma Electrónica Válida</div>'
     +'<div style="font-size:13px;font-weight:700;color:#1b5e20">'+currentUser.nombre+'</div></div></div></div>';
   if(typeof showToast==='function') showToast('✅ Firmado — '+currentUser.nombre);
-  guardarReq();
+  reqGuardarTrasFirma('realizo');
+}
+
+// Si al firmar no se pudo guardar (falta alcance, unidad, etc.), se quita la firma
+// para que el usuario corrija el formulario y vuelva a firmar sin empezar de cero.
+function reqGuardarTrasFirma(key){
+  var _autoReviso=_reqSigs.reviso && /Firma automática/.test(_reqSigs.reviso.comentario||'');
+  return guardarReq().then(function(ok){
+    if(ok) return;
+    delete _reqSigs[key];
+    if(key==='realizo' && _autoReviso) delete _reqSigs.reviso;
+    var row=document.getElementById('req-sig-row-'+key); if(row) row.style.display='';
+    var done=document.getElementById('req-sig-done-'+key); if(done) done.innerHTML='';
+  });
 }
 
 function reqFirmarBtn(btn){
@@ -4388,7 +4401,7 @@ function reqFirmarBtn(btn){
           +'<span style="font-weight:700;color:'+col+'">Estado:</span><span>'+(rechazado?'&#10060; Rechazado':'&#9989; Verificado')+'</span>'
           +'</div></div>';
         if(typeof showToast==='function') showToast(rechazado?('Rechazado — '+res.nombre):('✅ Firmado — '+res.nombre));
-        guardarReq();
+        reqGuardarTrasFirma(key);
       } else {
         if(pinEl){pinEl.value='';pinEl.style.borderColor='#f44336';}
         btn.disabled=false;btn.innerHTML=txtOriginal;
@@ -4500,6 +4513,7 @@ async function guardarReq(){
         _reqVista=data.tipo_doc==='cotizacion'?'cotizacion':'requisicion';
         if(typeof showPage==='function'){showPage('req');loadReqList();}
       },900);
+      return true;
     } else { if(typeof showToast==='function') showToast('Error: '+(j.error||'?')); }
   } catch(e){ if(typeof showToast==='function') showToast('Error de conexión'); }
   finally{ reqSpin(false); }
