@@ -443,6 +443,8 @@ def set_ajustes():
             return jsonify({'ok': False, 'error': 'El catálogo se carga desde Configuración → Catálogo de productos'}), 403
         if clave in ('hxh_metas', 'checador_movil_plantas'):
             return jsonify({'ok': False, 'error': 'Las metas de Hora por Hora se cambian desde su módulo'}), 403
+        if clave == 'calc_pet_parametros':
+            return jsonify({'ok': False, 'error': 'Los parámetros de PET se cambian desde Calculador'}), 403
         valor = (valor or '').strip()
         if clave.startswith('email_') and valor:
             v = limpiar_email(valor)
@@ -486,7 +488,7 @@ def normalizar_link(url):
         url = 'https://' + url
     return url
 
-TABS_VALIDAS = ('home', 'etiquetas', 'req', 'orden', 'rsp', 'reports', 'refacciones', 'inventario', 'trazabilidad', 'banos', 'asistencia', 'cot', 'qr', 'hxh', 'checador', 'alta', 'productos', 'settings', 'hxh_metas')
+TABS_VALIDAS = ('home', 'etiquetas', 'req', 'orden', 'rsp', 'reports', 'refacciones', 'inventario', 'trazabilidad', 'banos', 'asistencia', 'cot', 'qr', 'hxh', 'checador', 'alta', 'productos', 'calc', 'settings', 'hxh_metas', 'calc_pet_param')
 CARGOS_VALIDOS = ('Empleado', 'Supervisor', 'Compras', 'Dirección/Presidencia')
 BASE_URL_PUBLICO = 'https://adpacksystem.cloud'
 
@@ -7408,6 +7410,10 @@ def alta_borrar(aid):
 # Catalogo de Productos (producto terminado): rutas /api/productos en productos.py
 from productos import registrar_productos
 registrar_productos(app, sb)
+
+# Calculador (PET, ...): rutas /api/calc en calculador.py
+from calculador import registrar_calculador
+registrar_calculador(app, sb)
 
 
 if __name__ == '__main__':
