@@ -1626,6 +1626,9 @@ def save_requisicion():
     if not folio:
         if not (d.get('alcance') or '').strip():
             return jsonify({'ok': False, 'error': 'Falta la descripción del alcance'}), 400
+        for _i, _it in enumerate(d.get('items') or [], 1):
+            if not str((_it or {}).get('unidad') or '').strip():
+                return jsonify({'ok': False, 'error': 'Falta la unidad del artículo %d' % _i}), 400
         if d.get('tipo_doc') != 'cotizacion' and not (d.get('email_revisor') or '').strip():
             u = sb.select('users', select='cargo', email='eq.' + (d.get('solicitante_email') or '').strip().lower())
             cargo = (u[0].get('cargo') or '') if u else ''

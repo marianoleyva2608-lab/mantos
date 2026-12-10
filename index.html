@@ -4462,6 +4462,11 @@ async function guardarReq(){
       if(typeof showToast==='function') showToast('⚠️ Completa cantidad y descripción del artículo '+(_ix+1)+' o quítalo con la ✕');
       return;
     }
+    if(!_it.unidad){
+      if(typeof showToast==='function') showToast('⚠️ Falta la unidad del artículo '+(_ix+1)+' (pza, m, kg...)');
+      var _uEl=document.querySelectorAll('#req-items-tbody [data-req="unidad"]')[_ix]; if(_uEl) _uEl.focus();
+      return;
+    }
     if(_it.proveedor && _it.proveedor_alt && _it.proveedor.trim().toLowerCase()===_it.proveedor_alt.trim().toLowerCase()){
       if(typeof showToast==='function') showToast('⚠️ Artículo '+(_ix+1)+': el proveedor alterno debe ser distinto al sugerido');
       return;
