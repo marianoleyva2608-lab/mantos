@@ -5552,8 +5552,8 @@ async function verReq(id){
         if(yaEsElMismo){
           h+='<div style="font-size:12px;color:#2e7d32;margin-bottom:6px">✓ Sesión iniciada como '+currentUser.nombre+' — no hace falta volver a poner correo/PIN</div>'
             +(permiteRechazo?('<textarea id="ver-sig-comentario-'+key+'" rows="2" placeholder="Comentario (obligatorio para aprobar o rechazar)" style="width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;resize:vertical;box-sizing:border-box;margin-bottom:6px"></textarea>'):'')
-            +(key==='aprobo'?'<!--COTIZACIONES-->':'') // Cotizaciones va justo arriba de "Sube la cotización"
             +_notaCot
+            +(key==='aprobo'?'<!--COTIZACIONES-->':'') // Cotizaciones va justo abajo de "Sube la cotización"
             +(key==='aprobo'&&o.tipo_doc!=='cotizacion'?reqMontoHtml():'')
             +'<div style="display:flex;gap:6px">'
             +(permiteRechazo
@@ -5569,8 +5569,8 @@ async function verReq(id){
             +'<input id="ver-sig-pin-'+key+'" type="password" placeholder="PIN personal" maxlength="20" style="width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;letter-spacing:3px;box-sizing:border-box;margin-bottom:6px">'
             +(permiteRechazo?('<textarea id="ver-sig-comentario-'+key+'" rows="2" placeholder="Comentario (obligatorio para aprobar o rechazar)" style="width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;resize:vertical;box-sizing:border-box;margin-bottom:6px"></textarea>'):'')
             // Subir la cotizacion requiere la sesion de Compras; con correo/PIN solo se avisa
-            +(key==='aprobo'?'<!--COTIZACIONES-->':'')
             +(_sinCot?'<div style="font-size:12px;color:#e65100;background:#fff3e0;border-radius:6px;padding:6px 8px;margin-bottom:6px">&#9888;&#65039; Falta la cotización: Compras debe entrar con su sesión para subirla antes de aprobar.</div>':_notaCot)
+            +(key==='aprobo'?'<!--COTIZACIONES-->':'')
             +(key==='aprobo'&&o.tipo_doc!=='cotizacion'?reqMontoHtml():'')
             +'<div style="display:flex;gap:6px">'
             +(permiteRechazo
