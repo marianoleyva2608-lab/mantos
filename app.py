@@ -1626,6 +1626,12 @@ def save_requisicion():
     if not folio:
         if not (d.get('alcance') or '').strip():
             return jsonify({'ok': False, 'error': 'Falta la descripción del alcance'}), 400
+        if d.get('servicio') in ('Máquina', 'Proyecto'):
+            at = d.get('alcance_trabajo') if isinstance(d.get('alcance_trabajo'), dict) else {}
+            if not (at.get('proyecto') or '').strip() or not (at.get('especificaciones') or '').strip():
+                return jsonify({'ok': False, 'error': 'Falta el Alcance de Trabajo (proyecto y especificaciones)'}), 400
+            at['imagenes'] = archivos_validos(at.get('imagenes'))[:6]
+            d['alcance_trabajo'] = at
         for _i, _it in enumerate(d.get('items') or [], 1):
             if not str((_it or {}).get('unidad') or '').strip():
                 return jsonify({'ok': False, 'error': 'Falta la unidad del artículo %d' % _i}), 400
@@ -2373,6 +2379,33 @@ def subir_adjunto_requisicion():
     return jsonify({'ok': True, 'adjunto': {'nombre': nombre, 'ruta': ruta, 'tamano': len(datos),
                                             'fecha': ahora_mx().strftime('%d/%m/%Y %H:%M')}})
 
+ADJ_IMG = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png'}
+
+@app.route('/api/requisicion/imagen', methods=['POST'])
+def subir_imagen_requisicion():
+    # Dibujos o imagenes del Alcance de Trabajo (A6.I3.F7)
+    f = request.files.get('archivo')
+    if not f or not f.filename:
+        return jsonify({'ok': False, 'error': 'No se recibió la imagen'}), 400
+    nombre = os.path.basename(f.filename)
+    ext = os.path.splitext(nombre)[1].lower()
+    if ext not in ADJ_IMG:
+        return jsonify({'ok': False, 'error': 'Solo se permiten imágenes JPG o PNG'}), 400
+    datos = f.read()
+    if len(datos) > 8 * 1024 * 1024:
+        return jsonify({'ok': False, 'error': 'La imagen pasa de 8 MB'}), 400
+    seguro = re.sub(r'[^A-Za-z0-9._-]', '_', nombre)
+    ruta = 'alcance/' + datetime.datetime.now().strftime('%Y%m') + '/' + hashlib.sha1(os.urandom(16)).hexdigest()[:12] + '_' + seguro
+    try:
+        _asegurar_bucket()
+        r = requests.post(SB_URL + '/storage/v1/object/' + ADJ_BUCKET + '/' + ruta,
+                          headers=_storage_headers(ADJ_IMG[ext]), data=datos, timeout=60)
+        if r.status_code not in (200, 201):
+            return jsonify({'ok': False, 'error': 'No se pudo guardar la imagen (' + str(r.status_code) + ')'}), 502
+    except Exception as e:
+        return jsonify({'ok': False, 'error': 'No se pudo guardar la imagen: ' + str(e)}), 502
+    return jsonify({'ok': True, 'adjunto': {'nombre': nombre, 'ruta': ruta, 'tamano': len(datos)}})
+
 @app.route('/api/requisicion/adjunto/<path:ruta>', methods=['GET'])
 def descargar_adjunto_requisicion(ruta):
     if '..' in ruta:
@@ -2382,8 +2415,9 @@ def descargar_adjunto_requisicion(ruta):
         return jsonify({'error': 'Archivo no encontrado'}), 404
     ext = os.path.splitext(ruta)[1].lower()
     nombre = ruta.split('/')[-1].split('_', 1)[-1]
-    return send_file(io.BytesIO(r.content), mimetype=ADJ_EXT.get(ext, 'application/octet-stream'),
-                     download_name=nombre, as_attachment=(ext != '.pdf'))
+    mime = ADJ_EXT.get(ext) or ADJ_IMG.get(ext) or 'application/octet-stream'
+    return send_file(io.BytesIO(r.content), mimetype=mime,
+                     download_name=nombre, as_attachment=(ext != '.pdf' and ext not in ADJ_IMG))
 
 @app.route('/api/requisicion/<rid>/cotizacion', methods=['POST'])
 def registrar_cotizacion_requisicion(rid):
@@ -2899,6 +2933,149 @@ def firmar_requisicion(rid):
         avisar(o.get('email_aprobador'), 'Ya quedó completamente aprobada por Dirección')
     return jsonify({'ok': True})
 
+def _dibujar_alcance_trabajo(c, o):
+    """Dibuja en una pagina el formato A6.I3.F7 ALCANCE DE TRABAJO (Rev. 00) con los datos de la requisicion."""
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib import colors
+    from reportlab.lib.units import cm
+    from reportlab.lib.utils import ImageReader
+    from reportlab.platypus import Paragraph
+    from reportlab.lib.styles import ParagraphStyle
+    from xml.sax.saxutils import escape
+
+    at = o.get('alcance_trabajo') or {}
+    W, H = letter
+    m = 1.5*cm
+    w = W - 2*m
+    VERDE = colors.HexColor('#47D459')
+    NEGRO = colors.black
+    lab_w = 4.0*cm
+    val_w = w - lab_w
+    st_val = ParagraphStyle('v', fontName='Helvetica', fontSize=9, leading=11)
+    st_lab = ParagraphStyle('l', fontName='Helvetica-Bold', fontSize=10, leading=12, textColor=colors.white, alignment=2)
+    st_int = ParagraphStyle('i', fontName='Helvetica', fontSize=8.5, leading=11)
+
+    def para(texto, estilo, ancho):
+        p = Paragraph(texto, estilo)
+        _, alto = p.wrap(ancho, 1000)
+        return p, alto
+
+    def fila(y, etiqueta, valor, alto_min=0.6*cm):
+        pl, hl = para(etiqueta, st_lab, lab_w - 8)
+        pv, hv = para(escape(valor or '').replace('\n', '<br/>'), st_val, val_w - 8)
+        alto = max(alto_min, hl + 8, hv + 8)
+        c.setFillColor(VERDE); c.setStrokeColor(NEGRO); c.setLineWidth(0.6)
+        c.rect(m, y - alto, lab_w, alto, fill=1, stroke=1)
+        c.rect(m + lab_w, y - alto, val_w, alto, fill=0, stroke=1)
+        pl.drawOn(c, m + 4, y - 4 - hl)
+        pv.drawOn(c, m + lab_w + 4, y - 4 - hv)
+        return y - alto
+
+    y = H - m
+    # Encabezado: datos del documento
+    for i, (k, v) in enumerate((('No. de Documento', 'A6.I3.F7'), ('Revisión:', '00'), ('Fecha:', '30/04/2025'))):
+        c.setFont('Helvetica', 7); c.setFillColor(NEGRO)
+        c.drawString(W - m - 5.2*cm, y - i*0.35*cm, k)
+        c.drawRightString(W - m - 0.5*cm, y - i*0.35*cm, v)
+    logo = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logo-adpack-formato.jpeg')
+    if os.path.exists(logo):
+        c.drawImage(logo, m, y - 2.6*cm, width=2.6*cm, height=2.13*cm, preserveAspectRatio=True, mask='auto')
+    c.setFont('Helvetica-Bold', 24); c.setFillColor(NEGRO)
+    c.drawString(m + 3.3*cm, y - 1.8*cm, 'ALCANCE DE TRABAJO')
+    folio = folio_prefijo(o) + str(o.get('folio', '')).zfill(4)
+    c.setFont('Helvetica', 7)
+    c.drawRightString(W - m, y - 2.4*cm, 'Requisición ' + folio + ('  ·  ' + o.get('fecha', '') if o.get('fecha') else ''))
+    y -= 3.0*cm
+
+    pi, hi = para('Utilice este formato para proporcionar una explicación detallada del trabajo que se requiere por parte '
+                  'del proveedor para garantizar que todas las partes involucradas estén de acuerdo con las expectativas.', st_int, w)
+    pi.drawOn(c, m, y - hi)
+    y -= hi + 0.7*cm
+
+    y = fila(y, 'Nombre del proyecto:', at.get('proyecto', ''))
+    y -= 0.5*cm
+    y = fila(y, 'Justificación del trabajo:', o.get('justificacion', ''), 1.0*cm)
+    y -= 0.5*cm
+    y = fila(y, 'Especificaciones:<br/><font size="7">(material, dimensiones)</font>', at.get('especificaciones', ''), 1.0*cm)
+
+    # Dibujos o imagenes: ocupan lo que queda arriba de las firmas
+    alto_firmas = 0.55*cm + 2.0*cm
+    y_fin = m + alto_firmas
+    alto_dib = y - y_fin
+    c.setFillColor(VERDE); c.setStrokeColor(NEGRO)
+    c.rect(m, y_fin, lab_w, alto_dib, fill=1, stroke=1)
+    c.rect(m + lab_w, y_fin, val_w, alto_dib, fill=0, stroke=1)
+    pl, hl = para('Dibujos o imágenes:<br/><font size="7">(referencias y/o ayudas visuales del trabajo a realizar)</font>', st_lab, lab_w - 8)
+    pl.drawOn(c, m + 4, y - 4 - hl)
+
+    imgs = []
+    for a in (at.get('imagenes') or [])[:6]:
+        try:
+            r = requests.get(SB_URL + '/storage/v1/object/' + ADJ_BUCKET + '/' + a['ruta'], headers=_storage_headers(), timeout=30)
+            if r.status_code == 200:
+                imgs.append(ImageReader(io.BytesIO(r.content)))
+        except Exception as e:
+            print('[alcance pdf] imagen', a.get('ruta'), e)
+    if imgs:
+        cols = 1 if len(imgs) == 1 else 2
+        filas = (len(imgs) + cols - 1) // cols
+        pad = 0.25*cm
+        cw = (val_w - pad) / cols
+        ch = (alto_dib - pad) / filas
+        for i, img in enumerate(imgs):
+            fx = m + lab_w + pad + (i % cols) * cw
+            fy = y - pad - (i // cols + 1) * ch
+            iw, ih = img.getSize()
+            k = min((cw - pad) / iw, (ch - pad - 0.1*cm) / ih)
+            dw, dh = iw * k, ih * k
+            c.drawImage(img, fx + (cw - pad - dw) / 2, fy + (ch - pad - dh) / 2, width=dw, height=dh)
+            # Letra de referencia (A, B, C...) como en el formato
+            c.setFillColor(colors.white); c.setStrokeColor(NEGRO); c.setLineWidth(0.6)
+            c.rect(fx, fy + ch - pad - 0.6*cm, 0.55*cm, 0.6*cm, fill=1, stroke=1)
+            c.setFillColor(NEGRO); c.setFont('Helvetica', 12)
+            c.drawCentredString(fx + 0.275*cm, fy + ch - pad - 0.45*cm, chr(65 + i))
+
+    # Firmas: Elaboro (realizo), Reviso (reviso), Proveedor (en papel)
+    firmas = o.get('firmas') or {}
+    sw = w / 3
+    yh = y_fin
+    for i, (titulo, clave) in enumerate((('Elaboró:', 'realizo'), ('Revisó:', 'reviso'),
+                                          ('Proveedor <font size="7">(en caso de ser requerido)</font>', None))):
+        sx = m + i * sw
+        c.setFillColor(VERDE); c.setStrokeColor(NEGRO)
+        c.rect(sx, yh - 0.55*cm, sw, 0.55*cm, fill=1, stroke=1)
+        c.rect(sx, m, sw, yh - 0.55*cm - m, fill=0, stroke=1)
+        pt, ht = para(titulo, ParagraphStyle('t', parent=st_lab, alignment=1), sw - 6)
+        pt.drawOn(c, sx + 3, yh - 0.55*cm + (0.55*cm - ht) / 2 + 1)
+        sig = firmas.get(clave) if clave else None
+        if isinstance(sig, dict) and sig.get('nombre') and not sig.get('no_requerida'):
+            c.setFont('Helvetica-Bold', 8); c.setFillColor(colors.HexColor('#1a5c2a'))
+            c.drawCentredString(sx + sw/2, m + 0.9*cm, sig.get('nombre', ''))
+            c.setFont('Helvetica', 6)
+            c.drawCentredString(sx + sw/2, m + 0.6*cm, '[v] FIRMA ELECTRONICA VALIDA')
+        c.setFont('Helvetica', 7); c.setFillColor(NEGRO)
+        c.drawCentredString(sx + sw/2, m + 0.15*cm, 'Nombre y firma')
+
+
+@app.route('/api/requisicion/<rid>/alcance-pdf')
+def requisicion_alcance_pdf(rid):
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas as pdfcanvas
+    rows = sb.select('requisiciones', select='data', id='eq.' + rid)
+    if not rows:
+        return jsonify({'error': 'No encontrado'}), 404
+    o = json.loads(rows[0]['data'])
+    if not o.get('alcance_trabajo'):
+        return jsonify({'error': 'Esta requisición no tiene Alcance de Trabajo'}), 404
+    buf = io.BytesIO()
+    c = pdfcanvas.Canvas(buf, pagesize=letter)
+    _dibujar_alcance_trabajo(c, o)
+    c.save(); buf.seek(0)
+    return send_file(buf, mimetype='application/pdf',
+                     download_name='Alcance_' + folio_prefijo(o) + str(o.get('folio', '')).zfill(4) + '.pdf',
+                     as_attachment=False)
+
+
 @app.route('/api/requisicion/<rid>/pdf')
 def requisicion_pdf(rid):
     from reportlab.lib.pagesizes import letter
@@ -3096,6 +3273,12 @@ def requisicion_pdf(rid):
     # Footer
     c.setFont('Helvetica', 6); c.setFillColor(GRAY)
     c.drawRightString(margin+w, margin+0.3*cm, 'A9.F5 Rev. 01')
+
+    # Servicio maquina o proyecto: el Alcance de Trabajo (A6.I3.F7) sale como documento aparte
+    # en la hoja siguiente, para que Compras lo imprima junto con la requisicion
+    if o.get('alcance_trabajo'):
+        c.showPage()
+        _dibujar_alcance_trabajo(c, o)
 
     c.save(); buf.seek(0)
     return send_file(buf, mimetype='application/pdf',
