@@ -2952,13 +2952,13 @@ authInit();
         <label style="font-size:11px;font-weight:700;color:#555;text-transform:uppercase;display:block;margin-bottom:6px">Servicio <span style="color:#c62828">*</span></label>
         <div style="display:flex;gap:16px">
           <label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer">
-            <input type="radio" name="req-servicio" value="Planta" style="width:18px;height:18px"> &#127981; Servicio planta
+            <input type="radio" name="req-servicio" value="Planta" onchange="reqServicioChange()" style="width:18px;height:18px"> &#127981; Servicio planta
           </label>
           <label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer">
-            <input type="radio" name="req-servicio" value="Máquina" style="width:18px;height:18px"> &#9881;&#65039; Servicio máquina
+            <input type="radio" name="req-servicio" value="Máquina" onchange="reqServicioChange()" style="width:18px;height:18px"> &#9881;&#65039; Servicio máquina
           </label>
           <label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer">
-            <input type="radio" name="req-servicio" value="Proyecto" style="width:18px;height:18px"> &#128208; Servicio proyecto
+            <input type="radio" name="req-servicio" value="Proyecto" onchange="reqServicioChange()" style="width:18px;height:18px"> &#128208; Servicio proyecto
           </label>
         </div>
       </div>
@@ -3003,6 +3003,20 @@ authInit();
       <div id="req-adjuntos-lista"></div>
       <label id="req-adjunto-btn" style="display:inline-flex;align-items:center;gap:6px;background:#e8f5e9;color:#1a5c2a;border:2px dashed #1a5c2a;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer">&#128206; Subir PDF o Excel<input type="file" accept=".pdf,.xls,.xlsx" multiple style="display:none" onchange="reqSubirAdjuntos(this)"></label>
       <div style="font-size:11px;color:#888;margin-top:4px">M&#225;ximo 15 MB por archivo.</div>
+    </div>
+    <div id="req-at-box" style="display:none;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.08);overflow:hidden">
+      <div style="background:#47D459;color:#fff;padding:10px 14px;font-weight:700;font-size:13px">&#128221; Alcance de Trabajo <span style="font-weight:400;font-size:11px">(A6.I3.F7 &middot; obligatorio en servicio m&#225;quina o proyecto)</span></div>
+      <div style="padding:14px">
+        <label style="font-size:11px;font-weight:700;color:#555;text-transform:uppercase;display:block;margin-bottom:3px">Nombre del proyecto <span style="color:#c62828">*</span></label>
+        <input id="req-at-proyecto" type="text" placeholder="Ej. Fabricaci&#243;n de topes Gap Cutter" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;font-size:14px;box-sizing:border-box">
+        <div style="font-size:11px;color:#888;margin:6px 0 10px">La <b>justificaci&#243;n del trabajo</b> se toma de la Justificaci&#243;n de la requisici&#243;n.</div>
+        <label style="font-size:11px;font-weight:700;color:#555;text-transform:uppercase;display:block;margin-bottom:3px">Especificaciones (material, dimensiones) <span style="color:#c62828">*</span></label>
+        <textarea id="req-at-espec" rows="3" placeholder="Ej. Material de Nylamid con las medidas que especifican los dibujos" style="width:100%;padding:8px;border:1.5px solid #ddd;border-radius:8px;font-size:14px;font-family:inherit;resize:vertical;box-sizing:border-box"></textarea>
+        <label style="font-size:11px;font-weight:700;color:#555;text-transform:uppercase;display:block;margin:10px 0 6px">Dibujos o im&#225;genes <span style="font-weight:400;text-transform:none">(referencias y/o ayudas visuales, m&#225;x. 6)</span></label>
+        <div id="req-at-imgs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"></div>
+        <label style="display:inline-flex;align-items:center;gap:6px;background:#e8f5e9;color:#1a5c2a;border:2px dashed #1a5c2a;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer">&#128247; Agregar dibujo o imagen<input type="file" accept="image/*" multiple style="display:none" onchange="reqAtSubirImagenes(this)"></label>
+        <div style="font-size:11px;color:#888;margin-top:6px">Firmas del formato: Elabor&#243; = quien hace la requisici&#243;n, Revis&#243; = quien la revisa. La del proveedor se firma en papel si se requiere.</div>
+      </div>
     </div>
     <div id="req-supervisor-box" style="background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)">
       <label style="font-size:11px;font-weight:700;color:#555;text-transform:uppercase;display:block;margin-bottom:6px">&#128100; ¿Quién va a Revisar esta requisición?</label>
@@ -4039,6 +4053,60 @@ function reqRenderAdjuntos(){
   }).join('');
 }
 
+// ── Alcance de Trabajo (formato A6.I3.F7): obligatorio en Servicio máquina y Servicio proyecto ──
+var _reqAtImgs=[];
+function reqServicioSel(){ return ((document.querySelector('input[name="req-servicio"]:checked')||{}).value)||''; }
+function reqNecesitaAlcanceTrabajo(s){ return s==='Máquina'||s==='Proyecto'; }
+function reqServicioChange(){
+  var box=document.getElementById('req-at-box');
+  if(box) box.style.display=reqNecesitaAlcanceTrabajo(reqServicioSel())?'':'none';
+}
+function reqAtRender(){
+  var el=document.getElementById('req-at-imgs');
+  if(!el) return;
+  el.innerHTML=_reqAtImgs.map(function(a,i){
+    return '<div style="position:relative;border:1px solid #ddd;border-radius:8px;overflow:hidden;width:120px;height:90px;background:#fafafa">'
+      +'<a href="'+reqAdjuntoUrl(a)+'" target="_blank" rel="noopener"><img src="'+reqAdjuntoUrl(a)+'" style="width:100%;height:100%;object-fit:contain"></a>'
+      +'<span style="position:absolute;left:4px;top:2px;background:#fff;border:1px solid #333;font-weight:700;font-size:12px;padding:0 5px">'+String.fromCharCode(65+i)+'</span>'
+      +'<button type="button" onclick="_reqAtImgs.splice('+i+',1);reqAtRender()" title="Quitar" style="position:absolute;right:2px;top:2px;background:#fff;border:1px solid #c62828;border-radius:50%;color:#c62828;width:22px;height:22px;font-size:12px;cursor:pointer;line-height:1">&#10005;</button>'
+      +'</div>';
+  }).join('');
+}
+// Reduce la imagen (máx. 1600 px, JPEG) para que el PDF no pese de más
+function reqAtComprimir(f){
+  return new Promise(function(ok,fail){
+    var img=new Image(), url=URL.createObjectURL(f);
+    img.onload=function(){
+      var k=Math.min(1,1600/Math.max(img.width,img.height));
+      var cv=document.createElement('canvas'); cv.width=Math.round(img.width*k); cv.height=Math.round(img.height*k);
+      var cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(img,0,0,cv.width,cv.height);
+      URL.revokeObjectURL(url);
+      cv.toBlob(function(b){ b?ok(b):fail(new Error('No se pudo leer la imagen')); },'image/jpeg',0.85);
+    };
+    img.onerror=function(){ URL.revokeObjectURL(url); fail(new Error('No se pudo leer la imagen')); };
+    img.src=url;
+  });
+}
+async function reqAtSubirImagenes(input){
+  var archivos=Array.prototype.slice.call(input.files||[]);
+  input.value='';
+  for(var i=0;i<archivos.length;i++){
+    var f=archivos[i];
+    if(_reqAtImgs.length>=6){ if(typeof showToast==='function')showToast('⚠️ Máximo 6 dibujos o imágenes'); break; }
+    if(!/^image\//.test(f.type)){ if(typeof showToast==='function')showToast('❌ '+f.name+': solo imágenes'); continue; }
+    if(typeof showToast==='function')showToast('Subiendo '+f.name+'...');
+    try{
+      var blob=await reqAtComprimir(f);
+      var fd=new FormData(); fd.append('archivo',blob,f.name.replace(/\.[^.]+$/,'')+'.jpg');
+      var r=await fetch('/api/requisicion/imagen',{method:'POST',body:fd});
+      var d=await r.json();
+      if(!d.ok) throw new Error(d.error||'Error al subir');
+      _reqAtImgs.push(d.adjunto);
+      reqAtRender();
+    }catch(e){ if(typeof showToast==='function')showToast('❌ '+f.name+': '+e.message); }
+  }
+}
+
 async function reqSubirAdjuntos(input){
   var archivos=Array.prototype.slice.call(input.files||[]);
   input.value='';
@@ -4183,7 +4251,7 @@ function reqConvertirACompra(id){
     if(!o) return;
     // Si Compras no hizo visibles las cotizaciones, no se copia el proveedor cotizado
     var provCot=o.cot_visible?(((o.cotizaciones||[]).find(function(c){return c.proveedor;})||{}).proveedor||''):'';
-    _reqPrefill={origen_id:o.id, origen:reqPre(o)+String(o.folio||0).padStart(4,'0'), planta:o.planta, departamento:o.departamento, servicio:o.servicio||'',
+    _reqPrefill={origen_id:o.id, origen:reqPre(o)+String(o.folio||0).padStart(4,'0'), planta:o.planta, departamento:o.departamento, servicio:o.servicio||'', alcance_trabajo:o.alcance_trabajo||null,
       justificacion:o.justificacion||'', alcance:o.alcance||'',
       items:(o.items||[]).filter(function(i){return i.cantidad||i.descripcion;}).map(function(i){
         return {cantidad:i.cantidad, unidad:i.unidad, descripcion:i.descripcion, aplicacion:i.aplicacion, proveedor:provCot||i.proveedor||''};
@@ -4200,7 +4268,11 @@ function reqAplicarPrefill(){
   var set=function(elId,v){var el=document.getElementById(elId); if(el&&v) el.value=v;};
   set('req-planta',p.planta); reqSetDepto(p.departamento);
   set('req-justificacion',p.justificacion);
-  if(p.servicio){ var _sv=document.querySelector('input[name="req-servicio"][value="'+p.servicio+'"]'); if(_sv) _sv.checked=true; }
+  if(p.servicio){ var _sv=document.querySelector('input[name="req-servicio"][value="'+p.servicio+'"]'); if(_sv) _sv.checked=true; reqServicioChange(); }
+  if(p.alcance_trabajo){
+    set('req-at-proyecto',p.alcance_trabajo.proyecto); set('req-at-espec',p.alcance_trabajo.especificaciones);
+    _reqAtImgs=(p.alcance_trabajo.imagenes||[]).slice(); reqAtRender();
+  }
   set('req-alcance',(p.alcance?p.alcance+'\n':'')+'Basada en la solicitud de cotización '+p.origen+'.');
   p.items.forEach(function(it,i){
     if(i>0) reqAgregarFila(true);
@@ -4237,6 +4309,8 @@ async function initReqForm(){
   var norm=document.querySelector('input[name="req-tipo"][value="Normal"]');
   if(norm) norm.checked=true;
   document.querySelectorAll('input[name="req-servicio"]').forEach(function(r){r.checked=false;});
+  ['req-at-proyecto','req-at-espec'].forEach(function(k){var el=document.getElementById(k); if(el) el.value='';});
+  _reqAtImgs=[]; reqAtRender(); reqServicioChange();
   var justEl=document.getElementById('req-justificacion');
   if(justEl) justEl.value='';
   var alcEl=document.getElementById('req-alcance'); if(alcEl) alcEl.value='';
@@ -4461,7 +4535,12 @@ async function guardarReq(){
     planta:(document.getElementById('req-planta')||{}).value||'',
     departamento:(function(){var s=document.getElementById('req-departamento');var o=document.getElementById('req-departamento-otro');return(s&&s.value==='otro')?(o?o.value.trim():''):(s?s.value:'');})(),
     tipo:tipoEl?tipoEl.value:'Normal',
-    servicio:((document.querySelector('input[name="req-servicio"]:checked')||{}).value)||'',
+    servicio:reqServicioSel(),
+    alcance_trabajo:reqNecesitaAlcanceTrabajo(reqServicioSel())?{
+      proyecto:((document.getElementById('req-at-proyecto')||{}).value||'').trim(),
+      especificaciones:((document.getElementById('req-at-espec')||{}).value||'').trim(),
+      imagenes:_reqAtImgs.slice()
+    }:null,
     tipo_doc:reqTipoDocSel(),
     origen_cot_id:(reqTipoDocSel()!=='cotizacion' && _reqOrigenCot)||'',
     items:getReqItems(),
@@ -4484,6 +4563,18 @@ async function guardarReq(){
   if(!data.servicio){
     if(typeof showToast==='function') showToast('⚠️ Indica el servicio: planta, máquina o proyecto');
     return;
+  }
+  if(data.alcance_trabajo){
+    if(!data.alcance_trabajo.proyecto){
+      if(typeof showToast==='function') showToast('⚠️ Alcance de Trabajo: escribe el nombre del proyecto');
+      var _atp=document.getElementById('req-at-proyecto'); if(_atp) _atp.focus();
+      return;
+    }
+    if(!data.alcance_trabajo.especificaciones){
+      if(typeof showToast==='function') showToast('⚠️ Alcance de Trabajo: escribe las especificaciones (material, dimensiones)');
+      var _ate=document.getElementById('req-at-espec'); if(_ate) _ate.focus();
+      return;
+    }
   }
   var itemsValidos=data.items.filter(function(i){return (i.cantidad&&Number(i.cantidad)>0)&&i.descripcion;});
   if(itemsValidos.length===0){
@@ -5295,6 +5386,19 @@ async function verReq(id){
           +reqRecibidoCelda(o,it,id)+'</tr>';
       });
       h+='</table></div></div>';
+    }
+    if(o.alcance_trabajo){
+      var _at=o.alcance_trabajo;
+      h+='<div style="background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:10px;overflow:hidden">'
+        +'<div style="background:#47D459;color:#fff;padding:10px 14px;font-weight:700;font-size:13px;display:flex;justify-content:space-between;align-items:center">&#128221; Alcance de Trabajo'
+        +'<button onclick="window.open(\'/api/requisicion/'+id+'/alcance-pdf\',\'_blank\')" style="background:rgba(255,255,255,.25);border:none;color:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:12px;font-weight:700">&#128229; PDF</button></div>'
+        +'<div style="padding:14px;font-size:13px;color:#333">'
+        +'<div><b>Proyecto:</b> '+escHtml(_at.proyecto||'')+'</div>'
+        +'<div style="margin-top:4px"><b>Especificaciones:</b> '+escHtml(_at.especificaciones||'')+'</div>'
+        +((_at.imagenes||[]).length?('<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">'+_at.imagenes.map(function(a,i){
+            return '<a href="'+reqAdjuntoUrl(a)+'" target="_blank" rel="noopener" style="position:relative;display:block;width:120px;height:90px;border:1px solid #ddd;border-radius:8px;overflow:hidden;background:#fafafa"><img src="'+reqAdjuntoUrl(a)+'" style="width:100%;height:100%;object-fit:contain"><span style="position:absolute;left:4px;top:2px;background:#fff;border:1px solid #333;font-weight:700;font-size:12px;padding:0 5px;color:#333">'+String.fromCharCode(65+i)+'</span></a>';
+          }).join('')+'</div>'):'')
+        +'</div></div>';
     }
     if(o.justificacion){
       h+='<div style="background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:10px">'
