@@ -5218,14 +5218,15 @@ function reqPoGenerar(btn){
 async function verReqRegistrarCotizacion(btn){
   if(!currentUser){if(typeof showToast==='function')showToast('Tu sesión expiró, vuelve a iniciar sesión');return;}
   var reqId=btn.getAttribute('data-reqid');
-  var numero=(document.getElementById('ver-cot-numero-'+reqId)||{}).value||'';
-  var proveedor=(document.getElementById('ver-cot-proveedor-'+reqId)||{}).value||'';
-  var link=(document.getElementById('ver-cot-link-'+reqId)||{}).value||'';
-  var hayArchivo=((document.getElementById('ver-cot-archivo-'+reqId)||{}).files||[]).length>0;
+  var pf=btn.getAttribute('data-pref')||'ver-cot'; // ver-cot: seccion Cotizaciones; ver-sigcot: dentro de la firma de Compras
+  var numero=(document.getElementById(pf+'-numero-'+reqId)||{}).value||'';
+  var proveedor=(document.getElementById(pf+'-proveedor-'+reqId)||{}).value||'';
+  var link=(document.getElementById(pf+'-link-'+reqId)||{}).value||'';
+  var hayArchivo=((document.getElementById(pf+'-archivo-'+reqId)||{}).files||[]).length>0;
   if(!numero.trim() && !link.trim() && !hayArchivo){if(typeof showToast==='function')showToast('Escribe el No. de cotización, pega el link o adjunta el archivo');return;}
   btn.disabled=true;btn.textContent='Guardando...';
   try{
-    var archivos=await reqSubirArchivosDe('ver-cot-archivo-'+reqId);
+    var archivos=await reqSubirArchivosDe(pf+'-archivo-'+reqId);
     var r=await fetch('/api/requisicion/'+reqId+'/cotizacion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       cotizacion_numero:numero.trim(), proveedor:proveedor.trim(), cotizacion_link:link.trim(), archivos:archivos, firmante_email:currentUser.email
     })});
@@ -5525,7 +5526,22 @@ async function verReq(id){
         // Requisicion: Compras primero registra la cotizacion; ya con ella indica si pasa de $10,000 y aprueba
         var _sinCot=(key==='aprobo' && o.tipo_doc!=='cotizacion' && !(o.cotizaciones||[]).length);
         var _btnAprDis='<button disabled style="flex:1;padding:8px 10px;background:#e0e0e0;color:#888;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:not-allowed">&#128274; Aprobar (primero cotiza)</button>';
-        var _notaCot=_sinCot?'<div style="font-size:12px;color:#e65100;background:#fff3e0;border-radius:6px;padding:6px 8px;margin-bottom:6px">&#9888;&#65039; Primero registra la cotización (sección Cotizaciones, abajo). Con las cantidades indicas si es mayor a $10,000 y apruebas.</div>':'';
+        // Sin cotizacion: el espacio para subirla aparece aqui mismo, dentro de la firma de Compras
+        var _notaCot=_sinCot?('<div style="background:#e3f2fd;border:1.5px solid #1565c0;border-radius:8px;padding:10px;margin-bottom:6px">'
+          +'<div style="font-size:11px;font-weight:700;color:#1565c0;text-transform:uppercase;margin-bottom:6px">&#128196; Sube la cotización antes de aprobar</div>'
+          +'<input id="ver-sigcot-numero-'+id+'" type="text" placeholder="No. de cotización" style="width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;margin-bottom:6px;box-sizing:border-box">'
+          +'<input id="ver-sigcot-proveedor-'+id+'" type="text" placeholder="Proveedor (opcional)" style="width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;margin-bottom:6px;box-sizing:border-box">'
+          +'<input id="ver-sigcot-link-'+id+'" type="text" placeholder="Link del archivo (opcional)" style="width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;margin-bottom:6px;box-sizing:border-box">'
+          +reqArchivoInputHtml('ver-sigcot-archivo-'+id)
+          +'<button data-reqid="'+id+'" data-pref="ver-sigcot" onclick="verReqRegistrarCotizacion(this)" style="width:100%;padding:8px 14px;background:#1565c0;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">&#128190; Registrar cotización</button>'
+          +'<div style="font-size:11px;color:#1565c0;margin-top:6px">Ya registrada, aparece aquí si es mayor a $10,000 y se habilita Aprobar.</div>'
+          +'</div>'):'';
+        // Con cotizacion: se muestra cual quedo registrada
+        var _cotsHechas=(key==='aprobo' && o.tipo_doc!=='cotizacion')?(o.cotizaciones||[]):[];
+        if(_cotsHechas.length){
+          _notaCot='<div style="font-size:12px;color:#1565c0;background:#e3f2fd;border-radius:6px;padding:6px 8px;margin-bottom:6px">&#128196; Cotización registrada: <b>'
+            +_cotsHechas.map(function(c){return escHtml((c.numero||'(sin número)')+(c.proveedor?(' – '+c.proveedor):''));}).join(', ')+'</b></div>';
+        }
         h+='<div id="ver-sig-block-'+key+'" style="border:1.5px dashed #bdbdbd;border-radius:8px;padding:10px;margin-bottom:8px">'
           +'<div style="font-size:11px;font-weight:700;color:#555;margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px">'+label+'</div>'
           +'<div id="ver-sig-done-'+key+'"></div>'
@@ -5548,7 +5564,8 @@ async function verReq(id){
           h+='<input id="ver-sig-email-'+key+'"'+(key==='aprobo'?(' data-permitidos="'+escHtml([emailAsignado,(_altAj[(emailAsignado||'').toLowerCase()]||'')].join(',').toLowerCase())+'" oninput="reqMontoMostrar(this)" onchange="reqMontoMostrar(this)"'):'')+' type="email" placeholder="Tu correo electrónico" style="width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;margin-bottom:6px;box-sizing:border-box">'
             +'<input id="ver-sig-pin-'+key+'" type="password" placeholder="PIN personal" maxlength="20" style="width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;letter-spacing:3px;box-sizing:border-box;margin-bottom:6px">'
             +(permiteRechazo?('<textarea id="ver-sig-comentario-'+key+'" rows="2" placeholder="Comentario (obligatorio para aprobar o rechazar)" style="width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;resize:vertical;box-sizing:border-box;margin-bottom:6px"></textarea>'):'')
-            +_notaCot
+            // Subir la cotizacion requiere la sesion de Compras; con correo/PIN solo se avisa
+            +(_sinCot?'<div style="font-size:12px;color:#e65100;background:#fff3e0;border-radius:6px;padding:6px 8px;margin-bottom:6px">&#9888;&#65039; Falta la cotización: Compras debe entrar con su sesión para subirla antes de aprobar.</div>':_notaCot)
             +(key==='aprobo'&&o.tipo_doc!=='cotizacion'&&!_sinCot?reqMontoHtml():'')
             +'<div style="display:flex;gap:6px">'
             +(permiteRechazo
