@@ -1624,7 +1624,8 @@ def save_requisicion():
     if not d.get('creado'):
         d['creado'] = datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
     if not folio:
-        if not (d.get('alcance') or '').strip():
+        # En servicio planta el alcance es opcional
+        if d.get('servicio') != 'Planta' and not (d.get('alcance') or '').strip():
             return jsonify({'ok': False, 'error': 'Falta la descripción del alcance'}), 400
         if d.get('servicio') in ('Máquina', 'Proyecto'):
             at = d.get('alcance_trabajo') if isinstance(d.get('alcance_trabajo'), dict) else {}
