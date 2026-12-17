@@ -5493,6 +5493,7 @@ async function verReq(id){
       presidenta:'Dirección'+(nomPresidenta?(' — '+nomPresidenta):'')
     };
     var hasSigs=firmas.realizo||firmas.reviso||firmas.aprobo||firmas.presidenta;
+    var _posFirmas=h.length; // la seccion Cotizaciones se mueve aqui, arriba de las firmas
     h+='<div style="background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.08);overflow:hidden;margin-bottom:10px">'
       +'<div style="background:#1a5c2a;color:#fff;padding:10px 14px;font-weight:700;font-size:13px">Firmas Digitales</div>'
       +'<div style="padding:10px">';
@@ -5581,6 +5582,7 @@ async function verReq(id){
       }
     });
     h+='</div></div>';
+    var _posFinFirmas=h.length;
     var listaCot=Array.isArray(o.cotizaciones)?o.cotizaciones:[];
     var emailCompras=(o.email_aprobador||((firmas.aprobo||{}).email)||"").toLowerCase();
     var puedeCotizar=!!(currentUser && currentUser.email && emailCompras && currentUser.email.toLowerCase()===emailCompras);
@@ -5621,6 +5623,10 @@ async function verReq(id){
           +'</div>';
       }
       h+='</div></div>';
+    }
+    // Cotizaciones arriba de Firmas Digitales (y de la cotizacion dentro de la firma de Compras)
+    if(h.length>_posFinFirmas){
+      h=h.slice(0,_posFirmas)+h.slice(_posFinFirmas)+h.slice(_posFirmas,_posFinFirmas);
     }
     var presidentaAprobado=firmas.presidenta && firmas.presidenta.estado==='aprobado';
     var esCompras=currentUser && currentUser.email && emailCompras && currentUser.email.toLowerCase()===emailCompras;
