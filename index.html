@@ -5610,9 +5610,10 @@ async function verReq(id){
           +'</div>';
       });
       if(!listaCot.length){
-        h+='<div style="font-size:12px;color:#888;padding:6px;margin-bottom:8px">Sin cotizaciones registradas</div>';
+        h+='<div style="font-size:12px;color:#888;padding:6px;margin-bottom:8px">Sin cotizaciones registradas'+(o.tipo_doc!=='cotizacion'?' — súbela en la firma de Compras (abajo)':'')+'</div>';
       }
-      if(puedeCotizar){
+      // Requisicion: la cotizacion se registra dentro de la firma de Compras; aqui solo en solicitudes de cotizacion
+      if(puedeCotizar && o.tipo_doc==='cotizacion'){
         h+='<button onclick="document.getElementById(\'ver-cot-form-'+id+'\').style.display=\'block\';this.style.display=\'none\'" style="width:100%;padding:8px 14px;background:#e3f2fd;color:#1565c0;border:2px dashed #1565c0;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;margin-bottom:8px">&#10133; '+(listaCot.length?'Agregar otra cotización':'Registrar cotización')+'</button>'
           +'<div id="ver-cot-form-'+id+'" style="display:none;border:1.5px dashed #bdbdbd;border-radius:8px;padding:10px;margin-bottom:8px">'
           +'<input id="ver-cot-numero-'+id+'" type="text" placeholder="No. de cotización" style="width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;margin-bottom:6px;box-sizing:border-box">'
