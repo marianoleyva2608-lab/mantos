@@ -2997,8 +2997,10 @@ authInit();
       <textarea id="req-justificacion" rows="3" placeholder="Describe por qu&#233; se necesita este material..." style="width:100%;padding:8px;border:1.5px solid #ddd;border-radius:8px;font-size:14px;font-family:inherit;resize:vertical;box-sizing:border-box"></textarea>
     </div>
     <div id="req-alcance-box" style="background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)">
-      <label style="font-size:11px;font-weight:700;color:#555;text-transform:uppercase;display:block;margin-bottom:6px"><span id="req-alcance-titulo">Alcance de la requisici&#243;n</span> <span id="req-alcance-req" style="color:#c62828">*</span><span id="req-alcance-opc" style="display:none;font-weight:400;text-transform:none;color:#888"> (opcional en servicio planta)</span></label>
+      <div id="req-alcance-campo">
+      <label style="font-size:11px;font-weight:700;color:#555;text-transform:uppercase;display:block;margin-bottom:6px"><span id="req-alcance-titulo">Alcance de la requisici&#243;n</span> <span id="req-alcance-req" style="color:#c62828">*</span></label>
       <textarea id="req-alcance" rows="3" placeholder="Qu&#233; incluye: especificaciones, trabajos, entregables, condiciones, lugar de entrega..." style="width:100%;padding:8px;border:1.5px solid #ddd;border-radius:8px;font-size:14px;font-family:inherit;resize:vertical;box-sizing:border-box"></textarea>
+      </div>
       <label style="font-size:11px;font-weight:700;color:#555;text-transform:uppercase;display:block;margin:10px 0 6px">Archivos (PDF o Excel)</label>
       <div id="req-adjuntos-lista"></div>
       <label id="req-adjunto-btn" style="display:inline-flex;align-items:center;gap:6px;background:#e8f5e9;color:#1a5c2a;border:2px dashed #1a5c2a;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer">&#128206; Subir PDF o Excel<input type="file" accept=".pdf,.xls,.xlsx" multiple style="display:none" onchange="reqSubirAdjuntos(this)"></label>
@@ -4064,11 +4066,10 @@ function reqServicioChange(){
   // En servicio maquina o proyecto solo se llena el Alcance de Trabajo (A6.I3.F7)
   var gen=document.getElementById('req-alcance-box');
   if(gen) gen.style.display=at?'none':'';
-  // En servicio planta el alcance es opcional
+  // En servicio planta no se pide alcance: se oculta el cuadro (los archivos PDF/Excel siguen disponibles)
   var planta=reqServicioSel()==='Planta';
-  var rq=document.getElementById('req-alcance-req'), op=document.getElementById('req-alcance-opc');
-  if(rq) rq.style.display=planta?'none':'';
-  if(op) op.style.display=planta?'':'none';
+  var campo=document.getElementById('req-alcance-campo');
+  if(campo) campo.style.display=planta?'none':'';
 }
 function reqAtRender(){
   var el=document.getElementById('req-at-imgs');
@@ -4609,6 +4610,7 @@ async function guardarReq(){
       return;
     }
   }
+  if(data.servicio==='Planta') data.alcance='';
   if(!data.alcance && data.servicio!=='Planta'){
     if(typeof showToast==='function') showToast('⚠️ Escribe la descripción del alcance');
     var _alc=document.getElementById('req-alcance'); if(_alc) _alc.focus();
