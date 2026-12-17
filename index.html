@@ -2948,6 +2948,20 @@ authInit();
           </label>
         </div>
       </div>
+      <div style="grid-column:1/-1">
+        <label style="font-size:11px;font-weight:700;color:#555;text-transform:uppercase;display:block;margin-bottom:6px">Servicio <span style="color:#c62828">*</span></label>
+        <div style="display:flex;gap:16px">
+          <label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer">
+            <input type="radio" name="req-servicio" value="Planta" style="width:18px;height:18px"> &#127981; Servicio planta
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer">
+            <input type="radio" name="req-servicio" value="Máquina" style="width:18px;height:18px"> &#9881;&#65039; Servicio máquina
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer">
+            <input type="radio" name="req-servicio" value="Proyecto" style="width:18px;height:18px"> &#128208; Servicio proyecto
+          </label>
+        </div>
+      </div>
     </div>
     <div style="background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.08);overflow:hidden">
       <div style="background:#1a5c2a;color:#fff;padding:10px 14px;font-weight:700;font-size:13px"><span id="req-items-titulo">Art&#237;culos a Requisicionar</span></div>
@@ -4169,7 +4183,7 @@ function reqConvertirACompra(id){
     if(!o) return;
     // Si Compras no hizo visibles las cotizaciones, no se copia el proveedor cotizado
     var provCot=o.cot_visible?(((o.cotizaciones||[]).find(function(c){return c.proveedor;})||{}).proveedor||''):'';
-    _reqPrefill={origen_id:o.id, origen:reqPre(o)+String(o.folio||0).padStart(4,'0'), planta:o.planta, departamento:o.departamento,
+    _reqPrefill={origen_id:o.id, origen:reqPre(o)+String(o.folio||0).padStart(4,'0'), planta:o.planta, departamento:o.departamento, servicio:o.servicio||'',
       justificacion:o.justificacion||'', alcance:o.alcance||'',
       items:(o.items||[]).filter(function(i){return i.cantidad||i.descripcion;}).map(function(i){
         return {cantidad:i.cantidad, unidad:i.unidad, descripcion:i.descripcion, aplicacion:i.aplicacion, proveedor:provCot||i.proveedor||''};
@@ -4186,6 +4200,7 @@ function reqAplicarPrefill(){
   var set=function(elId,v){var el=document.getElementById(elId); if(el&&v) el.value=v;};
   set('req-planta',p.planta); reqSetDepto(p.departamento);
   set('req-justificacion',p.justificacion);
+  if(p.servicio){ var _sv=document.querySelector('input[name="req-servicio"][value="'+p.servicio+'"]'); if(_sv) _sv.checked=true; }
   set('req-alcance',(p.alcance?p.alcance+'\n':'')+'Basada en la solicitud de cotización '+p.origen+'.');
   p.items.forEach(function(it,i){
     if(i>0) reqAgregarFila(true);
@@ -4221,6 +4236,7 @@ async function initReqForm(){
   if(depOtro) depOtro.style.display='none';
   var norm=document.querySelector('input[name="req-tipo"][value="Normal"]');
   if(norm) norm.checked=true;
+  document.querySelectorAll('input[name="req-servicio"]').forEach(function(r){r.checked=false;});
   var justEl=document.getElementById('req-justificacion');
   if(justEl) justEl.value='';
   var alcEl=document.getElementById('req-alcance'); if(alcEl) alcEl.value='';
@@ -4445,6 +4461,7 @@ async function guardarReq(){
     planta:(document.getElementById('req-planta')||{}).value||'',
     departamento:(function(){var s=document.getElementById('req-departamento');var o=document.getElementById('req-departamento-otro');return(s&&s.value==='otro')?(o?o.value.trim():''):(s?s.value:'');})(),
     tipo:tipoEl?tipoEl.value:'Normal',
+    servicio:((document.querySelector('input[name="req-servicio"]:checked')||{}).value)||'',
     tipo_doc:reqTipoDocSel(),
     origen_cot_id:(reqTipoDocSel()!=='cotizacion' && _reqOrigenCot)||'',
     items:getReqItems(),
@@ -4462,6 +4479,10 @@ async function guardarReq(){
   }
   if(!data.departamento){
     if(typeof showToast==='function') showToast('⚠️ Selecciona el departamento');
+    return;
+  }
+  if(!data.servicio){
+    if(typeof showToast==='function') showToast('⚠️ Indica el servicio: planta, máquina o proyecto');
     return;
   }
   var itemsValidos=data.items.filter(function(i){return (i.cantidad&&Number(i.cantidad)>0)&&i.descripcion;});
@@ -5245,6 +5266,7 @@ async function verReq(id){
       +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px">'
       +'<div><b>Fecha:</b> '+o.fecha+'</div><div><b>Solicitante:</b> '+(o.solicitante||'&#8212;')+'</div>'
       +'<div><b>Planta:</b> '+(o.planta||'&#8212;')+'</div><div><b>Depto:</b> '+(o.departamento||'&#8212;')+'</div>'
+      +(o.servicio?('<div style="grid-column:1/-1"><b>Servicio:</b> Servicio '+escHtml(o.servicio.toLowerCase())+'</div>'):'')
       +(o.fecha_compromiso?('<div style="grid-column:1/-1"><b>Compromiso de entrega:</b> '+escHtml(o.fecha_compromiso.split('-').reverse().join('/'))+'</div>'):'')
       +'</div></div>';
     var _sla=reqSla(o);

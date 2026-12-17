@@ -2988,6 +2988,13 @@ def requisicion_pdf(rid):
     txt('Normal', margin+4.4*cm, y-row_h+4, 7)
     txt('[v]' if tipo=='Urgente' else '[ ]', margin+5.5*cm, y-row_h+4, 7)
     txt('Urgente', margin+6.1*cm, y-row_h+4, 7, False, colors.HexColor('#c62828'))
+    servicio = o.get('servicio', '')
+    sx = margin + w*0.55
+    txt('SERVICIO:', sx+4, y-row_h+4, 7, True)
+    for _i, _sv in enumerate(('Planta', 'Máquina', 'Proyecto')):
+        _x = sx + 1.6*cm + _i*2.3*cm
+        txt('[v]' if servicio == _sv else '[ ]', _x, y-row_h+4, 7)
+        txt(_sv, _x+0.6*cm, y-row_h+4, 7)
 
     y -= row_h + 0.1*cm
 
